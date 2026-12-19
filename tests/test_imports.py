@@ -83,3 +83,17 @@ def test_leads_webhook():
     assert httpx.get(path + "/leads").json()[0]["email"] == row["email"]
     run = httpx.get(path + "/runs").json()[0]
     assert run["workflow"] == "lead-import" and run["outcome"] == "success"
+    edit = dict(row_id=row["source_row_id"], version=1, company="Updated")
+    body = dict(client_id=str(cid), import_id=str(uuid4()), source="sheets", rows=[edit])
+    url = "http://n8n:5678/webhook/leads"
+    assert httpx.post(url, json=body, timeout=30).json()["updated"] == 1
+    stale = httpx.post(url, json=dict(body, import_id=str(uuid4())), timeout=30)
+    assert stale.status_code == 409 and stale.json()["review"]
+
+
+def test_invalid_apollo_website_does_not_abort_batch(api, clients):
+    good = dict(Email="jude@grove.example", Company="Grove", Website="https://grove.example")
+    rows = [dict(good, Website=42), good]
+    result = submit(api, clients[0], rows, "apollo")
+    assert result.status_code == 200 and result.json()["new_leads"] == 1
+    assert result.json()["rejections"] == [{"row": 1, "fields": ["domain"]}]

@@ -38,10 +38,13 @@ class LeadInput(BaseModel):
 
 def map_row(source, row, fallback):
     if source == "apollo":
+        website = row.get("Website", "")
+        if not isinstance(website, str):
+            raise ValueError("Expected a website string")
         row = dict(source_row_id=row.get("Apollo Contact Id"),
                    name=f"{row.get('First Name', '')} {row.get('Last Name', '')}",
                    email=row.get("Email"), company=row.get("Company"),
-                   domain=urlsplit(row.get("Website") or "").hostname or "",
+                   domain=urlsplit(website).hostname or "",
                    role=row.get("Title", ""), country=row.get("Country", ""))
     item = LeadInput(**{**row, "source_row_id": row.get("source_row_id") or fallback})
     email = normalize_email(item.email)
