@@ -69,3 +69,21 @@ def test_concurrent_limit(clients, monkeypatch):
     assert summary.used_template and len(summary.lines) == 3
     with db.engine.connect() as conn:
         assert float(conn.scalar(text("select sum(cost) from ai_usage"))) <= 0.021
+
+
+def test_connected_repeat_calls_provider_once(clients, monkeypatch):
+    calls = []
+
+    def provider(**request):
+        calls.append(request)
+        return dict(fit=True, score=95, reason="Role and industry match.", review=False,
+                    evidence_refs=["excerpt", "role"]), 100, 20
+
+    a, _ = clients
+    infer = configure(monkeypatch, a, provider)
+    first = infer(a, "fit", FIT)
+    repeat = infer(a, "fit", FIT)
+    assert len(calls) == 1
+    assert first.fit and first.spend > 0 and not first.cache_hit
+    assert repeat.cache_hit and repeat.spend == 0
+    assert repeat.model_dump() == first.model_dump()
