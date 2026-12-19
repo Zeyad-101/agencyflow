@@ -6,6 +6,7 @@ from sqlalchemy import text
 
 from backend.app.db import engine
 from backend.app.models import Base
+from backend.app.providers import Provider
 
 SAMPLES = Path("/workspace/agencyflow-samples")
 MARKER = "agencyflow-demo-v1"
@@ -34,6 +35,8 @@ def reset_demo(target: str) -> None:
         """)).scalar_one_or_none()
         if identity != MARKER:
             raise ValueError("Unmarked database")
+        for cid in connection.execute(text("SELECT id FROM public.clients")).scalars():
+            Provider().reset_demo(cid)
         # No CASCADE. Unrelated tables and migration metadata must survive.
         tables = ", ".join(f'public."{t.name}"' for t in Base.metadata.sorted_tables)
         connection.execute(text("TRUNCATE TABLE " + tables))

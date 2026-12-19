@@ -55,11 +55,11 @@ def current_approval(draft, lead, approval):
 def view(draft, lead, approval):
     valid = current_approval(draft, lead, approval)
     return dict(id=draft.id, campaign_id=draft.campaign_id, lead_id=lead.id, version=draft.version,
-                recipient=lead.email, content=draft.content, pain_point=None,
+                recipient=lead.email, evidence=lead.profile.get("excerpt"), content=draft.content, pain_point=None,
                 requires_approval=not valid, source=approval.source if valid else None)
 
 
-def prepare(session, client_id, batch):
+def prepare(session, client_id, batch, *, historical=False):
     if not session.get(Campaign, (client_id, batch.campaign_id), with_for_update=True):
         raise HTTPException(404, "Unknown campaign")
     query = select(Lead).order_by(Lead.id).with_for_update()
@@ -74,6 +74,12 @@ def prepare(session, client_id, batch):
         select(Approval).where(Approval.campaign_id == batch.campaign_id))}
     rows, review_ids = [], []
     for lead, key in zip(leads, hashes):
+        if historical and key in blocked:
+            # Verify the prior decision only. Never create or refresh a suppressed draft.
+            draft = drafts.get(lead.id)
+            if draft and (approval := approvals.get((draft.id, draft.version))):
+                rows.append((draft, lead, approval))
+            continue
         if key in blocked or not eligible(lead):
             continue
         if len(lead.profile["excerpt"]) > 220:
@@ -171,7 +177,7 @@ def replay():
             campaign = UUID(next(iter(expected.values()))["campaign_id"])
             if not session.get(Campaign, (cid, campaign)):
                 raise HTTPException(409, "Prepare all demo campaigns first")
-            rows, _ = prepare(session, cid, Batch(campaign_id=campaign, lead_ids=list(expected)))
+            rows, _ = prepare(session, cid, Batch(campaign_id=campaign, lead_ids=list(expected)), historical=True)
             if len(rows) != len(expected):
                 raise HTTPException(409, "Incomplete demo cohort")
             for draft, lead, existing in rows:

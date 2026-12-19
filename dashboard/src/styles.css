@@ -110,3 +110,11 @@ footer { padding: 0 0 30px; }
   td { display: block; text-align: right; padding: 5px 0 5px 36%; position: relative; border: none; }
   td::before { position: absolute; left: 0; content: attr(data-label); font-weight: 500; color: var(--muted); }
 }
+.demo { padding: 14px 18px; }
+.demo > :nth-child(2) { margin-top: 16px; border-top: 1px solid #e3e8e6; padding-top: 14px; }
+.demo > :nth-child(2) > * + *, details button { margin-top: 12px; }
+.demo input, .demo select { padding: 10px; border: 1px solid #dce4e3; border-radius: 8px; width: min(100%,340px); }
+.demo button:first-child, .demo > :nth-child(2) button { background: #087b61; color: white; }
+.demo button:first-child:hover, .demo > :nth-child(2) button:hover { background: #05604c; }
+.demo, details { overflow-wrap: anywhere; }
+summary { color: var(--green); cursor: pointer; }

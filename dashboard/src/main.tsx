@@ -6,6 +6,7 @@ import "@fontsource-variable/dm-sans/index.css"
 import "./styles.css"
 import { Badge } from "./components/badge"
 import { get, useRecords } from "./api"
+import { Demo, useActions } from "./actions"
 import { View } from "./views"
 
 const pages = { Overview: LayoutGrid, Clients: BriefcaseBusiness, Leads: ContactRound,
@@ -21,6 +22,10 @@ function App() {
   const [version, update] = useState(0)
   const refresh = () => update(n => n + 1)
   const { data, error } = useRecords<Directory>(String(version), signal => get("", signal))
+  const actions = useActions((id?: string) => {
+    if (id) select(id)
+    refresh()
+  })
   const client = data?.clients.find(c => c.id === selected) ?? data?.clients[0]
   const query = week ? "?from=" + week + "&to=2026-11-" + String(Number(week.slice(-2)) + 6).padStart(2, "0") : ""
   useEffect(() => {
@@ -62,10 +67,15 @@ function App() {
         </div>}
       </div>
       <main>
+        <div hidden={data?.mode !== "demo" || page !== "Overview"}>
+          {data?.mode === "demo" || (!data && version > 0) ? <Demo {...actions}/> : null}
+        </div>
+        {actions.pending && <p role="status">Running workflow…</p>}
+        {actions.message && <p role="alert">{actions.message}</p>}
         {error ? <button onClick={refresh}>Client list unavailable. Try again</button>
           : !data ? <p role="status">Loading clients…</p>
           : !client ? <section className="empty">No clients yet. <button onClick={refresh}>Refresh</button></section>
-          : <View key={client.id + page + query + version} {...{ client, page, query, refresh }}/>}
+          : <View actions={actions} key={client.id + page + query + version} {...{ client, page, query, refresh }}/>}
       </main>
     </div>
   </>

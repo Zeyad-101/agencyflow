@@ -2,6 +2,7 @@ import { useState, type ReactNode } from "react"
 import { ArrowRight, CheckCircle2, Circle, MailCheck, MailOpen, MessagesSquare, Send } from "lucide-react"
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts"
 import { get, useRecords } from "./api"
+import { Evidence } from "./actions"
 import { Badge } from "./components/badge"
 
 const date = (s: string, time = false) => new Date(s).toLocaleString("en-GB", {
@@ -30,7 +31,7 @@ function Table({ headers, rows }: { headers: string[], rows: ReactNode[][] }) {
   </>
 }
 
-function Runs({ rows, recent = false }) {
+function Runs({ rows, recent = false, actions = null }) {
   return <section>
     <div className="section-title"><h2>{recent ? "Recent executions" : "Workflow history"}</h2>
       {recent && <a href="#Executions">View all <ArrowRight/></a>}</div>
@@ -39,7 +40,10 @@ function Runs({ rows, recent = false }) {
         <span className="capitalize">{r.workflow.replace(/[._-]/g, " ")}</span>,
         <Badge className="capitalize" variant={r.outcome === "success" ? "default" :
           r.outcome === "running" ? "secondary" : "warning"}>{r.outcome}</Badge>,
-        date(r.started_at, true), r.attempt, r.failure_reason || "—",
+        date(r.started_at, true), r.attempt, <>{r.failure_reason || "—"}
+          {actions && r.outcome === "review" && r.failure_reason &&
+            !rows.some(other => other.operation_id === r.operation_id && other.attempt > r.attempt) &&
+            <button disabled={actions.pending} onClick={() => actions.retry(r)}>Retry</button>}</>,
       ])}/>
   </section>
 }
@@ -127,15 +131,18 @@ function Onboarding({ data, client }) {
   </div>
 }
 
-function Leads({ data }) {
+function Leads({ data, actions, client }) {
   const [leads, drafts] = data
-  const pending = new Set(drafts.filter(d => d.requires_approval).map(d => d.lead_id))
+  const pending = new Map(drafts.filter(d => d.requires_approval).map(d => [d.lead_id, d]))
   return <section>
     <div className="section-title"><h2>Prospects · {leads.length}</h2></div>
     <p className="px-6 pb-5 text-stone-600">Includes unsent leads in every date range.</p>
     <Table headers={["Contact", "Company", "Score", "Review", "Reason"]} rows={leads.map(l => [
       <>{l.name}<small className="block">{l.email}</small></>, l.company || "—", l.score ?? "—",
-      l.review ? "Needs review" : pending.has(l.id) ? "Pending approval" :
+      l.review ? "Needs review" : pending.has(l.id) ? <details><summary>Pending approval</summary>
+        <Evidence draft={pending.get(l.id)}/>
+        <button disabled={actions.pending} onClick={() => actions.review(client.id, pending.get(l.id))}>Approve</button>
+      </details> :
         l.fit == null ? "Unscored" : l.fit ? "Qualified" : "No match", l.reason || "—",
     ])}/>
   </section>
@@ -150,7 +157,7 @@ function Campaigns({ data }) {
   </section>
 }
 
-export function View({ client, page, query, refresh }) {
+export function View({ client, page, query, refresh, actions }) {
   const path = "/" + client.id + "/"
   const endpoint = { Leads: "leads", Campaigns: "campaigns", Executions: "runs" }[page] || "overview"
   const { data, error } = useRecords(path + endpoint + query, signal => {
@@ -162,9 +169,9 @@ export function View({ client, page, query, refresh }) {
   return <>
     {page === "Overview" && <Overview data={data}/>}
     {page === "Clients" && <Onboarding data={data} client={client}/>}
-    {page === "Leads" && <Leads data={data}/>}
+    {page === "Leads" && <Leads data={data} actions={actions} client={client}/>}
     {page === "Campaigns" && <Campaigns data={data}/>}
-    {page === "Executions" && <Runs rows={data}/>}
+    {page === "Executions" && <Runs rows={data} actions={actions}/>}
     <footer>Dubai time · Dates filter initial sends and execution starts. Onboarding shows current status.</footer>
   </>
 }

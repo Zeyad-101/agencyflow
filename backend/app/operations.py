@@ -158,9 +158,10 @@ def retry_run(run_id: UUID, client_id: UUID, idempotency_key: str = Header(min_l
         if not run:
             raise HTTPException(404, "Unknown run")
         workflow, op_id = run.workflow, run.operation_id
-        payload = session.get(Operation, (client_id, op_id)).request["payload"]
-        if workflow not in commands:
+
+        if workflow not in commands or run.outcome != "review":
             raise HTTPException(409, "No safe retry registered")
+        payload = session.get(Operation, (client_id, op_id)).request["payload"]
     handler, lookup = commands[workflow]
     reconcile = (lambda: lookup(client_id, op_id, payload)) if lookup else None
     return execute(op_id, lambda: handler(client_id, op_id, payload), client_id=client_id,

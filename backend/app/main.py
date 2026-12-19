@@ -6,7 +6,7 @@ from sqlalchemy import func, select, text
 from sqlalchemy.exc import IntegrityError
 
 from . import db, delivery, drafts, enrollments, events, imports, onboarding, operations, qualification
-from . import views
+from . import views, replay
 from .models import Client, Lead, Operation
 
 
@@ -68,6 +68,7 @@ def save(client_id, key, data, lead_id=None):
 def create_app() -> FastAPI:
     app = FastAPI()
     app.include_router(views.router)
+    app.include_router(replay.router)
     app.include_router(operations.router)
     app.include_router(onboarding.router)
     app.include_router(imports.router)
