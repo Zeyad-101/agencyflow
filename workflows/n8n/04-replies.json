@@ -8,7 +8,7 @@
       "parameters": {"httpMethod": "POST", "path": "replies", "responseMode": "responseNode"}
     },
     {
-      "id": "verify", "name": "Verify event and enforce opt-outs", "type": "n8n-nodes-base.httpRequest",
+      "id": "verify", "name": "Verify event, enforce opt-outs and route replies", "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2, "position": [260, 0],
       "parameters": {
         "method": "POST", "url": "http://api:8000/v1/hooks/demo",
@@ -27,7 +27,7 @@
     }
   ],
   "connections": {
-    "Campaign event": {"main": [[{"node": "Verify event and enforce opt-outs", "type": "main", "index": 0}]]},
-    "Verify event and enforce opt-outs": {"main": [[{"node": "Return event status", "type": "main", "index": 0}]]}
+    "Campaign event": {"main": [[{"node": "Verify event, enforce opt-outs and route replies", "type": "main", "index": 0}]]},
+    "Verify event, enforce opt-outs and route replies": {"main": [[{"node": "Return event status", "type": "main", "index": 0}]]}
   }
 }

@@ -12,7 +12,7 @@ from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, ValidationErro
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from . import db, suppression
+from . import db, suppression, triage
 from .models import Activity, Campaign, Enrollment, InboundEvent, Operation, Run
 from .provider_contracts import Email
 from .validation import normalize_email
@@ -95,4 +95,6 @@ def receive(data: dict, provider: str, signature: str = Header("", alias="X-Demo
         result, jobs = record(session, data, event, provider)
     for job in jobs:
         suppression.dispatch(*job)
+    if not result["quarantined"] and event.kind in ("reply", "unsubscribe"):
+        result["action"] = triage.route_reply(UUID(result["event_id"])).model_dump(mode="json")
     return result
