@@ -1,0 +1,29 @@
+name: Offline demo
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Run application, integration and browser suites
+        run: ./infra/test.ps1
+      - name: Verify clean install, replay and recovery
+        if: ${{ !cancelled() }}
+        run: ./infra/release.ps1
+      - name: Save sanitized release diagnostics
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-diagnostics
+          path: release-failure.log
+          if-no-files-found: ignore
+          retention-days: 7

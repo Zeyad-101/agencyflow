@@ -1,0 +1,7 @@
+services:
+  api:
+    environment:
+      GOOGLE_TOKEN: synthetic
+      MICROSOFT_TOKEN: synthetic
+      LEMLIST_API_KEY: synthetic
+      OPENAI_API_KEY: synthetic

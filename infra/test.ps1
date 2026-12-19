@@ -1,4 +1,8 @@
-param([string]$TestPath = "tests")
+param([string]$TestPath = "tests", [string]$ReleaseProject)
+if ($TestPath -eq "tests/test_release.py" -and !$ReleaseProject) {
+    & "$PSScriptRoot/release.ps1"
+    return
+}
 $ErrorActionPreference = "Stop"
 $original = $env:N8N_PORT, $env:MAIL_PORT, $env:DASHBOARD_PORT, $env:STACK_INSPECTION
 Push-Location (Split-Path $PSScriptRoot)
@@ -8,16 +12,27 @@ try {
     $env:DASHBOARD_PORT = "0"
     $project = @("compose", "-f", "compose.yaml", "-p", "agencyflow-test", "--profile", "test")
 
+    $targets = @($TestPath, "--ignore=tests/test_release.py")
+    if ($ReleaseProject) {
+        if ($ReleaseProject -notmatch "^agencyflow-release-[a-f0-9]{32}$") { throw "Invalid project" }
+        $project = @("compose", "-f", "compose.yaml", "-f", "infra/release.yaml",
+                     "-p", $ReleaseProject, "--profile", "test")
+        $targets = @("tests/test_release.py", "tests/test_controls.py::test_walkthrough",
+                     "tests/test_onboarding.py::test_validation", "tests/test_enrollment.py::test_enroll_once",
+                     "tests/test_triage.py::test_n8n_interested_replay", "tests/test_optout.py::test_unsubscribe_during_retry",
+                     "tests/test_recovery.py::test_retry_same_operation_and_checkpoint")
+    }
+
     function Invoke-TestCompose {
         docker @project @args
-        if ($LASTEXITCODE) { exit $LASTEXITCODE }
+        if ($LASTEXITCODE) { throw "Docker failed with exit code $LASTEXITCODE" }
     }
 
     $config = Invoke-TestCompose config --format json | ConvertFrom-Json
     Invoke-TestCompose up -d --build --wait --wait-timeout 180
     $ids = Invoke-TestCompose ps -q
     $containers = docker inspect $ids | ConvertFrom-Json
-    if ($LASTEXITCODE) { exit $LASTEXITCODE }
+    if ($LASTEXITCODE) { throw "Docker failed with exit code $LASTEXITCODE" }
 
     # Forward only health, published addresses and routable network names.
     $health = @{}
@@ -44,10 +59,10 @@ try {
         }
     }
     $internal = docker network inspect $config.networks.default.name --format '{{.Internal}}'
-    if ($LASTEXITCODE) { exit $LASTEXITCODE }
+    if ($LASTEXITCODE) { throw "Docker failed with exit code $LASTEXITCODE" }
     if ($internal -ne "true") { $routes += $config.networks.default.name }
     $env:STACK_INSPECTION = @{ health = $health; hosts = $hosts; external_routes = $routes } | ConvertTo-Json -Compress
-    Invoke-TestCompose exec -T -e STACK_INSPECTION runner python -m pytest -p no:cacheprovider -q $TestPath
+    Invoke-TestCompose exec -T -e STACK_INSPECTION -e "RELEASE_PROJECT=$ReleaseProject" runner python -m pytest -p no:cacheprovider -q @targets
 
 } finally {
     $env:N8N_PORT, $env:MAIL_PORT, $env:DASHBOARD_PORT, $env:STACK_INSPECTION = $original
