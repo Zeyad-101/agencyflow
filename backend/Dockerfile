@@ -1,4 +1,6 @@
 FROM python:3.12.11-slim
+RUN python -m venv /opt/venv
+ENV PATH="/opt/venv/bin:${PATH}"
 WORKDIR /workspace
 COPY backend/requirements.lock .
 RUN pip install --no-cache-dir -r requirements.lock
