@@ -95,6 +95,14 @@ services:
       interval: 3s
       retries: 10
 
+  dashboard:
+    build: ./dashboard
+    depends_on: [api]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/"]
+      interval: 3s
+      retries: 10
+
   runner:
     environment: *app_env
     profiles: [test]
@@ -116,7 +124,7 @@ services:
   proxy:
     image: nginx:1.29.1-alpine
     networks: [default, ingress]
-    depends_on: [mail, n8n]
+    depends_on: [mail, n8n, dashboard]
     cap_add: [NET_ADMIN]
     entrypoint: ["/bin/sh", "-ec"]
     command:
@@ -128,6 +136,7 @@ services:
         target: /etc/nginx/nginx.conf
     ports:
       - "127.0.0.1:${N8N_PORT:-5678}:5678"
+      - "127.0.0.1:${DASHBOARD_PORT:-5173}:5173"
       - "127.0.0.1:${MAIL_PORT:-8025}:8025"
     healthcheck:
       test: ["CMD-SHELL", "test -z \"$$(ip route show | grep ^default)\" && nginx -t"]
@@ -139,6 +148,8 @@ configs:
     content: |
       events {}
       stream {
+        resolver 127.0.0.11 valid=5s ipv6=off;
+        server { listen 5173; set $$dashboard dashboard:80; proxy_pass $$dashboard; }
         server { listen 5678; proxy_pass n8n:5678; }
         server { listen 8025; proxy_pass mail:8025; }
       }

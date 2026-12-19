@@ -1,10 +1,11 @@
 param([string]$TestPath = "tests")
 $ErrorActionPreference = "Stop"
-$original = $env:N8N_PORT, $env:MAIL_PORT, $env:STACK_INSPECTION
+$original = $env:N8N_PORT, $env:MAIL_PORT, $env:DASHBOARD_PORT, $env:STACK_INSPECTION
 Push-Location (Split-Path $PSScriptRoot)
 try {
     $env:N8N_PORT = "0"
     $env:MAIL_PORT = "0"
+    $env:DASHBOARD_PORT = "0"
     $project = @("compose", "-f", "compose.yaml", "-p", "agencyflow-test", "--profile", "test")
 
     function Invoke-TestCompose {
@@ -49,6 +50,6 @@ try {
     Invoke-TestCompose exec -T -e STACK_INSPECTION runner python -m pytest -p no:cacheprovider -q $TestPath
 
 } finally {
-    $env:N8N_PORT, $env:MAIL_PORT, $env:STACK_INSPECTION = $original
+    $env:N8N_PORT, $env:MAIL_PORT, $env:DASHBOARD_PORT, $env:STACK_INSPECTION = $original
     Pop-Location
 }

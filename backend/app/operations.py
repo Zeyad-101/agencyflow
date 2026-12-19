@@ -4,11 +4,11 @@ from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from uuid import UUID, uuid4
 
-from fastapi import APIRouter, Header, HTTPException
+from fastapi import APIRouter, Depends, Header, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select, text
 
-from . import db
+from . import db, views
 from .models import Client, Operation, Run
 from .providers import ProviderError
 
@@ -146,9 +146,9 @@ def execute(operation_id: UUID, action: Callable, *, client_id: UUID, workflow: 
 
 
 @router.get("/v1/clients/{client_id}/runs")
-def list_runs(client_id: UUID):
+def list_runs(client_id: UUID, bounds=Depends(views.window)):
     with db.session_for(client_id) as session:
-        return session.scalars(select(Run).order_by(Run.started_at.desc())).all()
+        return session.scalars(views.dated_runs(bounds)).all()
 
 
 @router.post("/v1/runs/{run_id}/retry")

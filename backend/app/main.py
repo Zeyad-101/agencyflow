@@ -1,11 +1,12 @@
 from uuid import UUID
 
-from fastapi import FastAPI, Header, HTTPException
+from fastapi import Depends, FastAPI, Header, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import func, select, text
 from sqlalchemy.exc import IntegrityError
 
 from . import db, delivery, drafts, enrollments, events, imports, onboarding, operations, qualification
+from . import views
 from .models import Client, Lead, Operation
 
 
@@ -66,6 +67,7 @@ def save(client_id, key, data, lead_id=None):
 
 def create_app() -> FastAPI:
     app = FastAPI()
+    app.include_router(views.router)
     app.include_router(operations.router)
     app.include_router(onboarding.router)
     app.include_router(imports.router)
@@ -83,10 +85,10 @@ def create_app() -> FastAPI:
         return {"ready": True}
 
     @app.get(path)
-    def leads(client_id: UUID):
+    def leads(client_id: UUID, bounds=Depends(views.window)):
         with db.session_for(client_id) as session:
             require(session.get(Client, client_id))
-            return [serialize(row) for row in session.scalars(select(Lead).order_by(Lead.id))]
+            return [serialize(row) for row in session.scalars(views.dated_leads(bounds))]
 
     @app.get(path + "/{lead_id}")
     def lead(client_id: UUID, lead_id: UUID):
