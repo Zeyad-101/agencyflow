@@ -30,7 +30,7 @@ def execute(operation_id: UUID, action: Callable, *, client_id: UUID, workflow: 
     # A nonblocking lock spans attempt commits. A process crash releases the
     # lock, leaving the unfinished attempt as evidence of an uncertain write.
     with db.engine.begin() as lock:
-        key = func.hashtextextended(f"{client_id}:{operation_id}", 0)
+        key = func.hashtextextended(f"operation:{client_id}:{operation_id}", 0)
         if not lock.scalar(select(func.pg_try_advisory_xact_lock(key))):
             raise HTTPException(409, "Already running")
         with db.session_for(client_id) as session, session.begin():
@@ -45,32 +45,51 @@ def execute(operation_id: UUID, action: Callable, *, client_id: UUID, workflow: 
                 raise HTTPException(409, "Operation reused")
             last = session.scalar(select(Run).where(Run.operation_id == operation_id)
                                   .order_by(Run.attempt.desc()).limit(1))
+            review = session.scalar(select(Run).where(
+                Run.operation_id == operation_id, Run.outcome == "review"
+            ).order_by(Run.attempt.desc()).limit(1))
+            reservation = None
+            if review:
+                reservation = session.scalar(select(Operation).where(
+                    Operation.request["retry"].as_string() == str(review.id),
+                    Operation.response.is_(None)))
             if retry:
                 run_id, token = retry
+                token_lock = func.hashtextextended(f"{client_id}:{token}", 0)
+                session.scalar(select(Client, func.pg_advisory_xact_lock(token_lock)))
                 replay = session.scalar(select(Operation).where(Operation.key == token))
                 if replay:
                     if replay.request != {"retry": str(run_id)}:
                         raise HTTPException(409, "Retry key reused")
-                    return replay.response
-                if not last or last.id != run_id or last.outcome != "review":
+                    if replay.response is not None:
+                        return replay.response
+                    if replay != reservation:
+                        raise HTTPException(409, "Retry superseded")
+                elif reservation or not last or last.id != run_id or last.outcome != "review":
                     raise HTTPException(409, "Only the latest failed run may be retried")
+                else:
+                    reservation = Operation(client_id=client_id, key=token, id=uuid4(),
+                                            request={"retry": str(run_id)})
+                    session.add(reservation)
             elif op.response is not None:
                 return op.response
             elif last and last.outcome == "review":
                 return {"review": True, "run_id": str(last.id)}
 
+            reservation_id = reservation.id if reservation else None
             attempt = last.attempt if last else 0
-            reviewed_at = session.scalar(select(func.max(Run.attempt)).where(
-                Run.operation_id == operation_id, Run.outcome == "review"))
-            used = attempt - (reviewed_at or 0)
-            deadline = last.next_retry_at if last and not retry else None
+            used = attempt - (review.attempt if review else 0)
+            deadline = last.next_retry_at if last else None
             uncertain = bool(last and (not last.finished_at or last.failure_reason == "Uncertain write"))
             if last and not last.finished_at:
                 last.finished_at = datetime.now(UTC)
                 last.failure_reason = "Uncertain write"
                 if used >= 4 or not reconcile:
                     last.outcome = "review"
-                    return {"review": True, "run_id": str(last.id)}
+                    result = {"review": True, "run_id": str(last.id)}
+                    if reservation:
+                        reservation.response = result
+                    return result
                 last.outcome = "interrupted"
                 deadline = last.next_retry_at = last.finished_at + timedelta(seconds=DELAYS[used - 1])
 
@@ -119,9 +138,8 @@ def execute(operation_id: UUID, action: Callable, *, client_id: UUID, workflow: 
                     session.get(Operation, (client_id, operation_id)).response = result
                 elif not delay:
                     result = {"review": True, "run_id": str(rid)}
-                if retry and not delay:
-                    session.add(Operation(client_id=client_id, key=token,
-                                          request={"retry": str(run_id)}, response=result))
+                if reservation_id and not delay:
+                    session.get(Operation, (client_id, reservation_id)).response = result
             if not delay:
                 return result
             sleep(delay)

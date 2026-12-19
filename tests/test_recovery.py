@@ -184,5 +184,11 @@ def test_restart_preserves_deadline_and_retry_budget(clients, monkeypatch):
     assert calls == [0, 60, 90, 210]
     assert result["review"]
     assert operations.execute(op, unavailable, sleep=advance, **options) == result
-    operations.execute(op, unavailable, sleep=advance, retry=(UUID(result["run_id"]), "again"), **options)
+    manual = (UUID(result["run_id"]), "again")
+    with pytest.raises(InterruptedError):
+        operations.execute(op, unavailable, sleep=stop, retry=manual, **options)
+    Clock.elapsed = 212
+    final = operations.execute(op, unavailable, sleep=advance, retry=manual, **options)
+    assert final["review"]
+    assert operations.execute(op, unavailable, sleep=advance, retry=manual, **options) == final
     assert calls == [0, 60, 90, 210, 210, 215, 245, 365]
