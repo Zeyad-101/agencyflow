@@ -1,7 +1,7 @@
 """Tenant-scoped checkpoints. Actions must use the operation ID for provider writes."""
 import time
 from collections.abc import Callable
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Header, HTTPException
@@ -60,16 +60,30 @@ def execute(operation_id: UUID, action: Callable, *, client_id: UUID, workflow: 
                 return {"review": True, "run_id": str(last.id)}
 
             attempt = last.attempt if last else 0
+            reviewed_at = session.scalar(select(func.max(Run.attempt)).where(
+                Run.operation_id == operation_id, Run.outcome == "review"))
+            used = attempt - (reviewed_at or 0)
+            deadline = last.next_retry_at if last and not retry else None
             uncertain = bool(last and (not last.finished_at or last.failure_reason == "Uncertain write"))
             if last and not last.finished_at:
                 last.finished_at = datetime.now(UTC)
-                last.outcome, last.failure_reason = "interrupted", "Uncertain write"
+                last.failure_reason = "Uncertain write"
+                if used >= 4 or not reconcile:
+                    last.outcome = "review"
+                    return {"review": True, "run_id": str(last.id)}
+                last.outcome = "interrupted"
+                deadline = last.next_retry_at = last.finished_at + timedelta(seconds=DELAYS[used - 1])
 
-        for index in range(4):
+        if deadline:
+            remaining = (deadline - datetime.now(UTC)).total_seconds()
+            if remaining > 0:
+                sleep(remaining)
+
+        for index in range(used, 4):
             rid = uuid4()
             with db.session_for(client_id) as session, session.begin():
                 session.add(Run(client_id=client_id, id=rid, operation_id=operation_id,
-                                workflow=workflow, attempt=attempt + index + 1,
+                                workflow=workflow, attempt=attempt + index - used + 1,
                                 started_at=datetime.now(UTC), outcome="running"))
             reason, delay, result = None, None, None
             try:
@@ -84,7 +98,7 @@ def execute(operation_id: UUID, action: Callable, *, client_id: UUID, workflow: 
                     raise TypeError("Expected JSON object")
             except ProviderError as exc:
                 status = exc.status_code
-                if status in (408, 504) or uncertain:
+                if status in (408, 504) or uncertain or exc.uncertain:
                     uncertain = True
                     reason = "Uncertain write"
                 else:
@@ -98,6 +112,8 @@ def execute(operation_id: UUID, action: Callable, *, client_id: UUID, workflow: 
             with db.session_for(client_id) as session, session.begin():
                 run = session.get(Run, (client_id, rid))
                 run.finished_at, run.failure_reason = datetime.now(UTC), reason
+                if delay:
+                    run.next_retry_at = run.finished_at + timedelta(seconds=delay)
                 run.outcome = "retry" if delay else "review" if reason else "success"
                 if not reason:
                     session.get(Operation, (client_id, operation_id)).response = result

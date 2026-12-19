@@ -1,7 +1,8 @@
 import time
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import httpx
+import pytest
 from sqlalchemy import select, text
 
 from backend.app import db
@@ -109,3 +110,79 @@ def test_shared_error_workflow_creates_one_incident():
                 break
             time.sleep(.2)
         assert conn.scalar(count) == before + 1
+
+
+@pytest.mark.parametrize("failure", ["lost", "malformed"])
+def test_uncertain_write_responses_reconcile_first(clients, monkeypatch, failure):
+    from backend.app.operations import execute
+    from backend.app.providers import Provider
+
+    client_id = clients[0]
+    provider = Provider()
+    real_post = httpx.post
+    scope = {"client_id": str(client_id)}
+
+    op = uuid4()
+
+    def corrupt(url, **kwargs):
+        response = real_post(url, **kwargs)
+        if url.endswith("/drive.folder"):
+            response.raise_for_status()
+            if failure == "lost":
+                raise httpx.ReadError("response lost")
+            return httpx.Response(200, json={"invalid": True})
+        return response
+
+    monkeypatch.setattr(httpx, "post", corrupt)
+
+    def create():
+        return provider.call("drive.folder", scope | {"name": failure}, str(op))
+
+    def lookup():
+        ledger = provider.call("ledger", scope, "inspect")
+        return next(row["result"] for row in ledger["writes"] if row["key"] == str(op))
+
+    result = execute(op, create, client_id=client_id, workflow="folder",
+                     reconcile=lookup, sleep=lambda _: None)
+    assert result == lookup()
+    requests = provider.call("ledger", scope, "inspect")["requests"]
+    assert sum(row["key"] == str(op) for row in requests) == 1
+
+
+def test_restart_preserves_deadline_and_retry_budget(clients, monkeypatch):
+    from datetime import UTC, datetime, timedelta
+    from backend.app import operations
+
+    class Clock(datetime):
+        elapsed = 0
+
+        @classmethod
+        def now(cls, tz=UTC):
+            return datetime(2026, 11, 2, tzinfo=tz) + timedelta(seconds=cls.elapsed)
+
+    monkeypatch.setattr(operations, "datetime", Clock)
+    client_id, op = clients[0], uuid4()
+    options = dict(client_id=client_id, workflow="unavailable")
+    calls = []
+
+    def unavailable():
+        calls.append(Clock.elapsed)
+        raise ProviderError(503, "busy", retry_after=60 if len(calls) == 1 else 0)
+
+    def stop(delay):
+        raise InterruptedError
+
+    with pytest.raises(InterruptedError):
+        operations.execute(op, unavailable, sleep=stop, **options)
+
+    Clock.elapsed = 17
+
+    def advance(seconds):
+        Clock.elapsed += seconds
+
+    result = operations.execute(op, unavailable, sleep=advance, **options)
+    assert calls == [0, 60, 90, 210]
+    assert result["review"]
+    assert operations.execute(op, unavailable, sleep=advance, **options) == result
+    operations.execute(op, unavailable, sleep=advance, retry=(UUID(result["run_id"]), "again"), **options)
+    assert calls == [0, 60, 90, 210, 210, 215, 245, 365]

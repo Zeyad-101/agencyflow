@@ -121,6 +121,7 @@ class Run(Scoped, Base):
     attempt: Mapped[int]
     started_at: Mapped[datetime]
     finished_at: Mapped[datetime | None]
+    next_retry_at: Mapped[datetime | None]
     outcome: Mapped[str | None]
     failure_reason: Mapped[str | None]
 

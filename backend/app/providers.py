@@ -18,7 +18,8 @@ OPERATIONS = {op: service for service, ops in SERVICES.items() for op in ops}
 
 
 class ProviderError(Exception):
-    def __init__(self, status_code, detail, retry_after=0):
+    def __init__(self, status_code, detail, retry_after=0, *, uncertain=False):
+        self.uncertain = uncertain
         self.retry_after = retry_after
         self.status_code = status_code
         super().__init__(detail)
@@ -65,13 +66,14 @@ class Provider:
 
     @staticmethod
     def _post(operation, payload, key):
+        writing = operation not in {"sheet.rows", "campaign.lookup", "activity.feed", "ledger"}
         try:
             response = httpx.post(f"http://simulator:8000/{operation}", json=payload,
                                   headers={"Idempotency-Key": key}, trust_env=False, timeout=10)
         except httpx.TimeoutException as exc:
             raise ProviderError(504, "Simulator timeout, reconcile before retry") from exc
         except httpx.RequestError as exc:
-            raise ProviderError(503, "Simulator unavailable") from exc
+            raise ProviderError(503, "Simulator unavailable", uncertain=writing) from exc
         if response.is_error:
             delay = response.headers.get("Retry-After", "")
             raise ProviderError(response.status_code, response.text, int(delay) if delay.isdecimal() else 0)
@@ -88,4 +90,4 @@ class Provider:
                     raise ValueError("Unexpected client")
             return result
         except ValueError as exc:
-            raise ProviderError(502, "Invalid simulator response") from exc
+            raise ProviderError(502, "Invalid simulator response", uncertain=writing) from exc
