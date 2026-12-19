@@ -8,7 +8,7 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, ConfigDict
 from sqlalchemy import select
 
-from . import db, drafts, operations
+from . import db, drafts, operations, suppression
 from .models import Approval, Campaign, Draft, Enrollment, Lead, Suppression, Workspace
 from .providers import Provider, ProviderError
 from .qualification import suppression_key
@@ -42,6 +42,7 @@ def checked(session, cid, campaign_id, draft_id):
     lead = session.get(Lead, (cid, lead_id), with_for_update=True)
     draft = session.get(Draft, (cid, draft_id), with_for_update=True)
     approval = session.scalar(select(Approval).filter_by(draft_id=draft_id, draft_version=draft.version))
+    suppression.lock_address(session, lead.email)
     if (not drafts.current_approval(draft, lead, approval) or not drafts.eligible(lead)
             or session.get(Suppression, suppression_key(lead.email))):
         raise HTTPException(409, "Enrollment requires review")
@@ -75,7 +76,7 @@ def dispatch(cid, op_id, payload, lookup=False):
                 raise ProviderError(409, "Membership requires review", uncertain=True)
             when = approval.approved_at if approval.source == "synthetic" else datetime.now(UTC)
             row = Enrollment(client_id=cid, lead_id=lead.id, campaign_id=campaign_id,
-                             provider_id=result["id"], enrolled_at=when)
+                             recipient=lead.normalized_email, provider_id=result["id"], enrolled_at=when)
             session.add(row)
             session.flush()
         response = dict(id=str(row.id), provider_id=row.provider_id, enrolled_at=row.enrolled_at.isoformat())
@@ -107,7 +108,12 @@ def batch(client_id: UUID, campaign_id: UUID):
         ids = session.scalars(select(Draft.id).join(
             Approval, (Approval.draft_id == Draft.id) & (Approval.draft_version == Draft.version)
         ).where(Draft.campaign_id == campaign_id).order_by(Draft.id)).all()
+        confirmed = set(session.scalars(select(Draft.id).join(
+            Enrollment, (Enrollment.lead_id == Draft.lead_id) & (Enrollment.campaign_id == Draft.campaign_id)
+        ).where(Draft.campaign_id == campaign_id, Enrollment.provider_id.is_not(None))))
     for draft_id in ids:
+        if draft_id in confirmed:
+            continue
         result = enroll(client_id, campaign_id, Request(draft_id=draft_id))
         if result.get("review"):
             raise HTTPException(409, result)

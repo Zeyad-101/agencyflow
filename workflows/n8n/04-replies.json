@@ -1,0 +1,33 @@
+{
+  "id": "AgencyFlowReplies",
+  "name": "04 - Reply triage",
+  "nodes": [
+    {
+      "id": "trigger", "name": "Campaign event", "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2, "webhookId": "agencyflowreplies", "position": [0, 0],
+      "parameters": {"httpMethod": "POST", "path": "replies", "responseMode": "responseNode"}
+    },
+    {
+      "id": "verify", "name": "Verify event and enforce opt-outs", "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2, "position": [260, 0],
+      "parameters": {
+        "method": "POST", "url": "http://api:8000/v1/hooks/demo",
+        "sendHeaders": true, "headerParameters": {"parameters": [
+          {"name": "X-Demo-Signature", "value": "={{ $json.headers['x-demo-signature'] || '' }}"}
+        ]},
+        "sendBody": true, "specifyBody": "json", "jsonBody": "={{ $json.body }}",
+        "options": {"response": {"response": {"fullResponse": true, "neverError": true}}}
+      }
+    },
+    {
+      "id": "respond", "name": "Return event status", "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4, "position": [520, 0],
+      "parameters": {"respondWith": "json", "responseBody": "={{ $json.body }}",
+                     "options": {"responseCode": "={{ $json.statusCode }}"}}
+    }
+  ],
+  "connections": {
+    "Campaign event": {"main": [[{"node": "Verify event and enforce opt-outs", "type": "main", "index": 0}]]},
+    "Verify event and enforce opt-outs": {"main": [[{"node": "Return event status", "type": "main", "index": 0}]]}
+  }
+}

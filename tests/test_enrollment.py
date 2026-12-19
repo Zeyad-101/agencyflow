@@ -30,7 +30,7 @@ def setup_campaign(api):
                 fit=True, review=False, company="Test", excerpt="Test makes widgets.")))
     base = f"/v1/clients/{cid}"
     target = dict(campaign_id=str(campaign))
-    draft = api.post(base + "/drafts", json=target).json()["drafts"][0]
+    draft = min(api.post(base + "/drafts", json=target).json()["drafts"], key=lambda row: row["recipient"])
     decision = dict(target, version=1, recipient=draft["recipient"], actor="Reviewer")
     assert api.post(base + "/drafts/" + draft["id"] + "/approve", json=decision).is_success
     return cid, campaign, draft

@@ -93,6 +93,19 @@ class Enrollment(Scoped, Base):
     lead_id: Mapped[UUID]
     provider_id: Mapped[str | None]
     enrolled_at: Mapped[datetime | None]
+    recipient: Mapped[str | None]
+    followups_stopped: Mapped[bool] = mapped_column(server_default=sa.false())
+
+
+class InboundEvent(Scoped, Base):
+    __tablename__ = "inbound_events"
+    __table_args__ = (sa.UniqueConstraint("provider", "provider_event_id"),)
+    id: Mapped[UUID] = mapped_column(primary_key=True)
+    provider: Mapped[str]
+    provider_event_id: Mapped[str]
+    client_id: Mapped[UUID | None] = mapped_column(sa.ForeignKey("clients.id"))
+    quarantined: Mapped[bool]
+    payload: Mapped[dict]
 
 
 class Activity(Scoped, Base):
