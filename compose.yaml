@@ -8,6 +8,7 @@ networks:
 volumes:
   data:
   workflows:
+  simulator_state:
 
 services:
   db:
@@ -63,10 +64,26 @@ services:
       db:
         condition: service_healthy
 
+  simulator:
+    build: *backend
+    command: ["uvicorn", "demo.server:app", "--host", "0.0.0.0"]
+    depends_on:
+      mail:
+        condition: service_healthy
+    volumes:
+      - simulator_state:/state
+      - ./demo/scenarios.json:/workspace/demo/scenarios.json:ro
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as r; r.urlopen('http://localhost:8000/health')"]
+      interval: 3s
+      retries: 10
+
   api:
     build: *backend
     environment: *app_env
     depends_on:
+      simulator:
+        condition: service_healthy
       migrate:
         condition: service_completed_successfully
     healthcheck:

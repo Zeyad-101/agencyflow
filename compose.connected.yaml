@@ -1,0 +1,19 @@
+# Opt in separately. Supply sandbox credentials outside version control.
+services:
+  api:
+    environment:
+      AGENCYFLOW_MODE: connected
+      GOOGLE_MODE: ${GOOGLE_MODE:-demo}
+      MICROSOFT_MODE: ${MICROSOFT_MODE:-demo}
+      LEMLIST_MODE: ${LEMLIST_MODE:-demo}
+      OPENAI_MODE: ${OPENAI_MODE:-demo}
+      TEST_FOLDERS: ${TEST_FOLDERS:-}
+      TEST_CAMPAIGNS: ${TEST_CAMPAIGNS:-}
+      TEST_RECIPIENTS: ${TEST_RECIPIENTS:-}
+      GOOGLE_TOKEN:
+      MICROSOFT_TOKEN:
+      LEMLIST_API_KEY:
+      OPENAI_API_KEY:
+  simulator:
+    environment:
+      AGENCYFLOW_MODE: connected
