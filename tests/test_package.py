@@ -20,3 +20,15 @@ def test_external_ids_and_plain_environment_secrets():
     assert unsafe("unsafe.json", json.dumps(dict(providerId="live-account-12")).encode())
     assert unsafe("config.txt", b"OPENAI_API_KEY" + b"=actual_secret")
     assert unsafe("notes.md", b"confidential " + b"employer brief")
+
+
+def test_provider_ids_only_allow_known_fixture_values():
+    import json
+    from scripts.audit_release import unsafe
+    fixture = "demo/fixtures/baseline.json"
+    for field in ("campaign_id", "folder_id", "spreadsheet_id", "campaignId", "folderId", "spreadsheetId"):
+        assert unsafe(fixture, json.dumps({field: "external-id-123"}).encode())
+    campaign = json.dumps(dict(campaign_id="74b79178-7f91-5342-b06c-97418c1c0902")).encode()
+    assert not unsafe(fixture, campaign)
+    assert unsafe("external.json", campaign)
+    assert unsafe(fixture, json.dumps(dict(campaign_id="74b79178-7f91-5342-b06c-97418c1c0903")).encode())

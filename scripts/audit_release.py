@@ -6,6 +6,18 @@ from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
 
+# Exact generated campaign IDs from seed 4217. Other UUIDs require review.
+DEMO_CAMPAIGNS = {
+    "74b79178-7f91-5342-b06c-97418c1c0902",
+    "a04de9f3-3a2c-5727-8f63-82ed88eb5610",
+    "f43fa801-55c9-52ea-93a9-b28ffda86433",
+}
+PROVIDER_ID = re.compile(
+    r'''["'](provider|campaign|folder|spreadsheet)_?id["']\s*:\s*["']([^"'\n]+)["']''',
+    re.I,
+)
+
+
 def unsafe(name, data):
     path = Path(name)
     if re.search(r"(?i)(?:^|/)(?:\.env(?!\.example$)|private|secrets|volumes|executions?|exports|credentials)|brief|role[-_ ]builds|\.pem$|\.key$|\.dump$", name):
@@ -15,6 +27,16 @@ def unsafe(name, data):
     try:
         text = data.decode()
     except UnicodeDecodeError:
+        return True
+    for field, value in PROVIDER_ID.findall(text):
+        if (field.lower() == "campaign" and value in DEMO_CAMPAIGNS
+                and name in {"demo/fixtures/" + f + ".json" for f in ("approvals", "baseline", "intake", "stats")}):
+            continue
+        if (name, field.lower(), value) in {
+            ("tests/test_connections.py", "folder", "child_test"),
+            ("tests/fixtures/provider_contracts.json", "campaign", "cam_test"),
+        }:
+            continue
         return True
     for address in re.findall(r"[\w.+-]+@[\w.-]+\.\w+", text):
         if name in {"tests/test_imports.py", "tests/test_qualification.py"} and address.lower() == "test@" + "gmail.com":
@@ -27,7 +49,6 @@ def unsafe(name, data):
         |(?:Bearer\s+)[\w.-]{18,}|[A-Z]:[\\/]Users[\\/]
         |["']?(?:access_token|refresh_token|api[_-]?key|client_secret|password|secret|token)["']?\s*[:=]\s*["'](?!demo_|["'])[^"'\n]{4,}["']
         |["'](?:pinData|credentials|executionData|instanceId|connectionId|tenantId)["']\s*:
-        |["'](?:provider_?id|campaignId|folderId|spreadsheetId)["']\s*:\s*["'](?!cam_test["'])[\w-]+
         |(?m:^\s*[\w-]*(?:_TOKEN|_API_KEY|_SECRET|PASSWORD)[ \t]*=[ \t]*[^\s#$"']+)
         |confidential\s+(?:employer|client)\s+brief
         |docs\.google\.com/(?:spreadsheets|document)/d/|drive\.google\.com/drive/folders/
