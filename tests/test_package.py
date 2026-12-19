@@ -32,3 +32,11 @@ def test_provider_ids_only_allow_known_fixture_values():
     assert not unsafe(fixture, campaign)
     assert unsafe("external.json", campaign)
     assert unsafe(fixture, json.dumps(dict(campaign_id="74b79178-7f91-5342-b06c-97418c1c0903")).encode())
+
+
+def test_github_commit_privacy():
+    from scripts.audit_release import unsafe
+    masked = b"<123+demo-user@" + b"users.noreply.github.com>"
+    assert not unsafe("history", masked)
+    assert unsafe("README.md", masked)
+    assert unsafe("history", b"<123+demo-user@" + b"personal.org>")

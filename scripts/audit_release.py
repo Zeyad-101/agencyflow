@@ -19,6 +19,8 @@ PROVIDER_ID = re.compile(
 
 
 def unsafe(name, data):
+    if name == "history":
+        data = re.sub(rb"<[0-9]+[+][A-Za-z0-9-]+@users[.]noreply[.]github[.]com>", b"<github-noreply>", data)
     path = Path(name)
     if re.search(r"(?i)(?:^|/)(?:\.env(?!\.example$)|private|secrets|volumes|executions?|exports|credentials)|brief|role[-_ ]builds|\.pem$|\.key$|\.dump$", name):
         return True

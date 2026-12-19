@@ -48,7 +48,7 @@ See [setup and recovery](docs/setup.md) for prerequisites, ports, troubleshootin
 | [04 · Reply triage](portfolio/assets/wf-04.png) | Process explicit opt-outs before AI classification and block further enrollment across accounts. |
 | [05 · Weekly reporting](portfolio/assets/wf-05.png) | Revise late activity and week-over-week comparisons without resending reports. |
 
-The diagrams above are rendered from the [n8n workflow exports](workflows/n8n). Follow [one client through the system](portfolio/case-study.md) or use the [five walkthrough scripts](portfolio/walkthroughs.md).
+The diagrams above are rendered from the [n8n workflow exports](docs/workflows.md). Follow [one client through the system](portfolio/case-study.md) or use the [five walkthrough scripts](portfolio/walkthroughs.md).
 
 ## How it works
 
