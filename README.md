@@ -1,8 +1,10 @@
 # AgencyFlow
 
+[![Offline demo CI](https://github.com/Zeyad-101/agencyflow/actions/workflows/demo.yml/badge.svg?branch=main&event=push)](https://github.com/Zeyad-101/agencyflow/actions/workflows/demo.yml)
+
 AgencyFlow handles client onboarding, outreach approvals and weekly campaign reports for a creative agency. Five n8n workflows share a client record so the account team can see which leads are ready, which messages need review and what happened after a campaign ran.
 
-[Run locally](#run-locally) · [Read the case study](portfolio/case-study.md) · [Browse the workflows](docs/workflows.md) · [View test runs](https://github.com/Zeyad-101/agencyflow/actions/workflows/demo.yml)
+[Run locally](#run-locally) · [Read the case study](portfolio/case-study.md) · [Browse the workflows](docs/workflows.md)
 
 ![AgencyFlow dashboard showing the simulated campaign for Lumen Orchard Creative](portfolio/assets/overview.png)
 
