@@ -1,0 +1,44 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "client_id": {
+      "format": "uuid",
+      "title": "Client Id",
+      "type": "string"
+    },
+    "report_id": {
+      "format": "uuid",
+      "title": "Report Id",
+      "type": "string"
+    },
+    "version": {
+      "minimum": 1,
+      "title": "Version",
+      "type": "integer"
+    },
+    "html": {
+      "minLength": 1,
+      "title": "Html",
+      "type": "string"
+    },
+    "recipient": {
+      "pattern": "^[^@\\s,;<>]+@[^@\\s,;<>]+\\.[^@\\s,;<>]+$",
+      "title": "Recipient",
+      "type": "string"
+    },
+    "simulated": {
+      "title": "Simulated",
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "client_id",
+    "report_id",
+    "version",
+    "html",
+    "recipient",
+    "simulated"
+  ],
+  "title": "Delivery",
+  "type": "object"
+}

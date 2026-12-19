@@ -1,0 +1,40 @@
+{
+  "id": "AgencyFlowReporting",
+  "name": "05 - Weekly reporting",
+  "settings": {"timezone": "Asia/Dubai"},
+  "nodes": [
+    {
+      "id": "weekly", "name": "Monday 09 Dubai", "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2, "position": [0, 0],
+      "parameters": {"rule": {"interval": [{"field": "cronExpression", "expression": "0 9 * * 1"}]}}
+    },
+    {
+      "id": "scheduled", "name": "Report previous week", "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2, "position": [260, 0],
+      "parameters": {
+        "method": "POST", "url": "http://api:8000/v1/reports/scheduled",
+        "sendBody": true, "specifyBody": "json", "jsonBody": "={{ {clock: $now.toISO()} }}"
+      }
+    },
+    {
+      "id": "trigger", "name": "Manual replay", "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2, "webhookId": "agencyflowreporting", "position": [0, 240],
+      "parameters": {"httpMethod": "POST", "path": "reporting", "responseMode": "lastNode",
+                     "responseData": "firstEntryJson"}
+    },
+    {
+      "id": "manual", "name": "Reconcile and capture", "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2, "position": [260, 240],
+      "parameters": {
+        "method": "POST",
+        "url": "=http://api:8000/v1/clients/{{ /^[0-9a-f-]{36}$/i.test($json.body.client_id) ? $json.body.client_id : 'invalid' }}/reports/run",
+        "sendBody": true, "specifyBody": "json",
+        "jsonBody": "={{ {week_start: $json.body.week_start, clock: $json.body.clock} }}"
+      }
+    }
+  ],
+  "connections": {
+    "Monday 09 Dubai": {"main": [[{"node": "Report previous week", "type": "main", "index": 0}]]},
+    "Manual replay": {"main": [[{"node": "Reconcile and capture", "type": "main", "index": 0}]]}
+  }
+}
