@@ -2,25 +2,41 @@
 
 [![Offline demo CI](https://github.com/Zeyad-101/agencyflow/actions/workflows/demo.yml/badge.svg?branch=main&event=push)](https://github.com/Zeyad-101/agencyflow/actions/workflows/demo.yml)
 
-AgencyFlow handles client onboarding, outreach approvals and weekly campaign reports for a creative agency. Five n8n workflows share a client record so the account team can see which leads are ready, which messages need review and what happened after a campaign ran.
+AgencyFlow takes a creative agency from client intake to weekly campaign reports. The account team can review a draft, see why a lead was excluded and retry an interrupted workflow without enrolling the same contact twice.
 
-[Run locally](#run-locally) · [Read the case study](portfolio/case-study.md) · [Browse the workflows](docs/workflows.md)
+**n8n · Python · FastAPI · PostgreSQL · React · Docker Compose**
 
-![AgencyFlow dashboard showing the simulated campaign for Lumen Orchard Creative](portfolio/assets/overview.png)
+[Run locally](#run-locally) · [Read the case study](portfolio/case-study.md) · [Explore the workflows](#explore-the-workflows) · [View benchmarks](portfolio/benchmarks.md)
 
-## A campaign in numbers
+![Lumen Orchard Creative dashboard showing weekly outreach and reply categories](portfolio/assets/overview.png)
 
-Lumen Orchard Creative starts with 170 rows. After validation, qualification and approval, 130 contacts enter its campaign. Of the 17 replies, four are automatic and three express interest. The [case study](portfolio/case-study.md) traces those numbers back to the original list.
+*One simulated client, four weeks. Lumen Orchard Creative started with 170 rows and recorded 128 deliveries. [Trace the 42-row difference](portfolio/case-study.md#from-import-to-delivery).*
 
-The local demo covers three fictional clients over four weeks. It uses synthetic data, simulated provider responses and a local inbox. No API keys are required.
+## Across all three clients
 
-| Imported rows | Valid contacts | Qualified | Approved | Replies | Weekly reports |
+The demo runs four weeks of synthetic activity in a median of **57.1 seconds** across [three local trials](portfolio/benchmarks.md). Provider responses are simulated and all mail stays in a local inbox. No API keys are required.
+
+| Source rows | Valid contacts | Qualified | Approved | Delivered | Replies |
 | ---: | ---: | ---: | ---: | ---: | ---: |
-| 500 | 468 | 410 | 380 | 50 | 12 |
+| 500 | 468 | 410 | 380 | 372 | 50 |
 
-## What happens when a request times out?
+The first run produces 12 weekly reports. Replaying the same events produces **zero additional deliveries** of those reports. The [release tests](tests/test_release.py) check both runs against the database and inbox.
 
-A campaign provider can accept a contact just before the connection drops. Retrying immediately risks enrolling that person twice. AgencyFlow checks membership first. If it still can't confirm the result, the operator gets a review task. The [enrollment tests](tests/test_enrollment.py) reproduce this failure.
+## Explore the workflows
+
+| Workflow | Operational safeguard | n8n export |
+| --- | --- | --- |
+| [Client onboarding](portfolio/assets/wf-01.png) | Resume after a timeout without recreating folders or sheets. | [Intake](workflows/n8n/01-onboarding.json) |
+| [Lead qualification](portfolio/assets/wf-02.png) | Keep distinct people at the same company and flag missing evidence. | [Leads](workflows/n8n/02-leads.json) |
+| [Campaign enrollment](portfolio/assets/wf-03.png) | Require fresh approval after a draft changes. | [Campaign](workflows/n8n/03-campaign.json) |
+| [Reply triage](portfolio/assets/wf-04.png) | Apply opt-outs across accounts, including pending enrollments. | [Replies](workflows/n8n/04-replies.json) |
+| [Weekly reporting](portfolio/assets/wf-05.png) | Recalculate both affected weeks when a late reply changes a comparison. | [Reports](workflows/n8n/05-reporting.json) |
+
+The workflow diagrams follow the exported n8n graphs. See the [workflow guide](docs/workflows.md) for triggers and recovery steps.
+
+### When the provider accepts a contact but the response never arrives
+
+A retry could enroll the contact twice. AgencyFlow first checks whether the contact already belongs to the campaign. If the provider cannot confirm membership, the request goes to an operator for review. The [enrollment tests](tests/test_enrollment.py) reproduce the lost response and check that the provider receives only one write.
 
 ## Run locally
 
@@ -40,18 +56,6 @@ Wait for n8n to become healthy, then open the [dashboard](http://127.0.0.1:5173)
 
 See [setup and recovery](docs/setup.md) for prerequisites, ports, troubleshooting and test commands.
 
-## Explore the workflows
-
-| Workflow | Engineering decision |
-| --- | --- |
-| [01 · Client onboarding](portfolio/assets/wf-01.png) | Resume provisioning from saved resource IDs after a timeout. |
-| [02 · Lead qualification](portfolio/assets/wf-02.png) | Deduplicate within each client and route missing evidence to review. |
-| [03 · Campaign enrollment](portfolio/assets/wf-03.png) | Bind approval to a recipient, campaign and draft version. Check provider state before retrying a write. |
-| [04 · Reply triage](portfolio/assets/wf-04.png) | Process explicit opt-outs before AI classification and block further enrollment across accounts. |
-| [05 · Weekly reporting](portfolio/assets/wf-05.png) | Revise late activity and week-over-week comparisons without resending reports. |
-
-The diagrams above are rendered from the [n8n workflow exports](docs/workflows.md). Follow [one client through the system](portfolio/case-study.md) or use the [five walkthrough scripts](portfolio/walkthroughs.md).
-
 ## How it works
 
 ```mermaid
@@ -66,4 +70,4 @@ flowchart LR
 
 The React dashboard and n8n call the same FastAPI endpoints. PostgreSQL stores client records, draft versions and retry checkpoints. Mailpit captures the emails so you can inspect them without sending anything.
 
-A full replay took a median of **57.1 seconds** across three local runs. The [benchmark notes](portfolio/benchmarks.md) include the raw timings and hardware. The [architecture guide](docs/architecture.md) explains how the services communicate, and the [integration status](docs/connections.md) lists the live operations that remain unverified or disabled.
+See the [architecture guide](docs/architecture.md) for service boundaries and the [integration status](docs/connections.md) for what has been tested locally and which live operations remain disabled.

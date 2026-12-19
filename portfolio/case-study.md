@@ -2,7 +2,7 @@
 
 A simulated four-week campaign for a creative agency targeting UK software founders.
 
-The account team imported 170 rows. The campaign reached 128 inboxes. To explain the difference, the team needs to see which records failed validation, which prospects qualified and which drafts are still waiting for approval.
+The account team imported 170 rows. The simulated campaign recorded 128 deliveries. To explain the difference, the team needs to see which records failed validation, which prospects qualified and which drafts are still waiting for approval.
 
 ![Lumen Orchard campaign overview](assets/overview.png)
 
@@ -20,7 +20,19 @@ Each approval applies to one recipient, campaign and draft version. If an operat
 
 ## Reading the reply rate
 
-The dashboard counts 17 first replies from 128 deliveries, a **13.28% reply rate**. Four replies were automatic. Three contacts expressed interest and triggered an alert for the account owner. The team can open those drafts first and leave the automated responses for later review.
+| Week starting in 2026 | Delivered | Unique opens | Replies | Automatic | Interested |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 2 Nov | 25 | 10 | 3 | 0 | 0 |
+| 9 Nov | 31 | 14 | 4 | 1 | 1 |
+| 16 Nov | 37 | 15 | 5 | 2 | 1 |
+| 23 Nov | 35 | 14 | 5 | 1 | 1 |
+| **Total** | **128** | **53** | **17** | **4** | **3** |
+
+The dashboard counts the first reply from each recipient, including automatic responses. That gives a **13.28% reply rate** (17 of 128 deliveries). Excluding four automatic replies brings the rate to **10.16%** (13 of 128).
+
+The last two weeks both had five replies. In the final week, one fewer was automatic, but the number of interested contacts stayed at one. The account owner received one alert in each of those weeks. That distinction matters when deciding how much follow-up work to schedule.
+
+[Reporting code](../backend/app/reports.py) · [Synthetic events](../demo/fixtures/stats.json) · [Reporting tests](../tests/test_reports.py)
 
 ## Reproduce the results
 
