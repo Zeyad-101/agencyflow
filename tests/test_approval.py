@@ -77,6 +77,28 @@ def test_recorded_replay_only(api, monkeypatch):
         assert all(a.source == "synthetic" and a.actor == "Demo reviewer" and a.approved_at for a in records)
     monkeypatch.setenv("AGENCYFLOW_MODE", "connected")
     assert api.post(path).status_code == 403
+    drafts = f"/v1/clients/{cid}/drafts"
+    draft = next(d for d in api.get(drafts).json() if d["lead_id"] == str(lid))
+    assert draft["requires_approval"]
+    action = dict(recipient=row["email"], actor="Reviewer", campaign_id=draft["campaign_id"], version=1)
+    result = api.post(f"{drafts}/{draft['id']}/approve", json=action).json()
+    assert result["source"] == "operator" and not result["requires_approval"]
+    assert result["content"] == draft["content"] and result["version"] == 2
+    with db.session_for(cid) as session:
+        records = session.scalars(select(Approval).filter_by(draft_id=UUID(draft["id"])))
+        assert {(a.actor, a.source) for a in records} == {("Demo reviewer", "synthetic"), ("Reviewer", "operator")}
+
+
+def test_long_evidence_requires_review(api):
+    cid, campaign = uuid4(), uuid4()
+    row = generate(4217)["rows"][0]
+    prepare(cid, campaign, [row])
+    with db.session_for(cid) as session, session.begin():
+        lead = session.scalar(select(Lead))
+        lead.profile = dict(lead.profile, excerpt="Introduction " * 25 + row["company"])
+    result = api.post(f"/v1/clients/{cid}/drafts", json=dict(campaign_id=str(campaign))).json()
+    assert result["drafts"] == []
+    assert result["review_ids"] == [row["source_row_id"]]
 
 
 def test_campaign_webhook_pauses_for_review():

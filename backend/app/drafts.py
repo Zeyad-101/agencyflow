@@ -72,9 +72,12 @@ def prepare(session, client_id, batch):
         select(Draft).where(Draft.campaign_id == batch.campaign_id).with_for_update())}
     approvals = {(a.draft_id, a.draft_version): a for a in session.scalars(
         select(Approval).where(Approval.campaign_id == batch.campaign_id))}
-    rows = []
+    rows, review_ids = [], []
     for lead, key in zip(leads, hashes):
         if key in blocked or not eligible(lead):
+            continue
+        if len(lead.profile["excerpt"]) > 220:
+            review_ids.append(lead.id)
             continue
         draft = drafts.get(lead.id)
         if not draft:
@@ -83,20 +86,21 @@ def prepare(session, client_id, batch):
             session.add(draft)
         if draft.lead_version != lead.version:
             # Quote the supplied evidence without inferring any pain points.
-            draft.content = "I noticed that " + lead.profile["excerpt"][:220]
+            draft.content = "I noticed that " + lead.profile["excerpt"]
             draft.version += 1
             draft.lead_version = lead.version
         rows.append((draft, lead, approvals.get((draft.id, draft.version))))
     session.flush()
-    return rows
+    return rows, review_ids
 
 
 @router.post(path)
 def create(client_id: UUID, batch: Batch):
     with db.session_for(client_id) as session, session.begin():
-        drafts = [view(*row) for row in prepare(session, client_id, batch)]
+        rows, review_ids = prepare(session, client_id, batch)
+        drafts = [view(*row) for row in rows]
         pending = sum(d["requires_approval"] for d in drafts)
-        return dict(drafts=drafts, pending=pending, approved=len(drafts) - pending)
+        return dict(drafts=drafts, review_ids=review_ids, pending=pending, approved=len(drafts) - pending)
 
 
 @router.get(path)
@@ -130,13 +134,21 @@ def edit(client_id: UUID, draft_id: UUID, data: Edit):
 
 @router.post(path + "/{draft_id}/approve")
 def approve(client_id: UUID, draft_id: UUID, data: Decision):
+    """Return the approved draft. Use its returned version for future edits.
+
+    Replacing a demo-only decision in connected mode advances the version
+    with identical text, preserving the original approval for audit.
+    """
     with db.session_for(client_id) as session, session.begin():
         draft, lead = locked(session, client_id, draft_id, data.version)
         if data.recipient != lead.email or data.campaign_id != draft.campaign_id:
             raise HTTPException(409, "Approval target changed")
         approval = session.scalar(select(Approval).filter_by(draft_id=draft_id, draft_version=data.version))
+        if approval and not current_approval(draft, lead, approval):
+            draft.version += 1
+            approval = None
         if not approval:
-            approval = Approval(client_id=client_id, draft_id=draft_id, draft_version=data.version,
+            approval = Approval(client_id=client_id, draft_id=draft_id, draft_version=draft.version,
                                 recipient=data.recipient, campaign_id=data.campaign_id, actor=data.actor,
                                 source="operator", approved_at=datetime.now(UTC))
             session.add(approval)
@@ -159,7 +171,7 @@ def replay():
             campaign = UUID(next(iter(expected.values()))["campaign_id"])
             if not session.get(Campaign, (cid, campaign)):
                 raise HTTPException(409, "Prepare all demo campaigns first")
-            rows = prepare(session, cid, Batch(campaign_id=campaign, lead_ids=list(expected)))
+            rows, _ = prepare(session, cid, Batch(campaign_id=campaign, lead_ids=list(expected)))
             if len(rows) != len(expected):
                 raise HTTPException(409, "Incomplete demo cohort")
             for draft, lead, existing in rows:
