@@ -87,3 +87,46 @@ def test_resources_and_recovery(provider):
     assert error.value.status_code == 403
     writes = call("ledger", "inspect")["writes"]
     assert sum(row["operation"] == "campaign.enroll" for row in writes) == 1
+
+
+@pytest.mark.parametrize(("op", "fields"), [
+    ("form.submit", {}),
+    ("form.submit", {"company": "  "}),
+    ("drive.folder", {"name": ["wrong"]}),
+    ("campaign.create", {"name": "Unsafe", "status": "active"}),
+    ("sheet.create", {"name": "Missing folder"}),
+    ("sheet.row", {"sheet_id": "bad", "row_id": "", "values": []}),
+    ("campaign.enroll", {"campaign_id": str(uuid4()), "email": "bad"}),
+    ("activity.record", {"campaign_id": str(uuid4()), "email": "a@example.test"}),
+    ("inbox.send", {"recipient": "invalid", "subject": "Hello", "body": "Test"}),
+])
+def test_invalid_requests_never_write(provider, op, fields):
+    from backend.app.providers import ProviderError
+    scope = {"client_id": str(uuid4())}
+    with pytest.raises(ProviderError) as error:
+        provider.call(op, scope | fields, "invalid")
+    assert error.value.status_code == 422
+    assert not provider.call("ledger", scope, "inspect")["writes"]
+
+
+@pytest.mark.parametrize(("op", "field"), [
+    ("form.submit", "company"), ("drive.folder", "name"), ("campaign.create", "name"),
+])
+def test_keys_bind_to_one_input(provider, op, field):
+    from backend.app.providers import ProviderError
+    payload = {"client_id": str(uuid4()), field: "Example"}
+    first = provider.call(op, payload, "one")
+    assert first == provider.call(op, payload, "one")
+    with pytest.raises(ProviderError) as error:
+        provider.call(op, payload | {field: "Changed"}, "one")
+    assert error.value.status_code == 409
+
+
+def test_malformed_provider_response_is_rejected(provider, monkeypatch):
+    from backend.app.providers import ProviderError
+    payload = {"client_id": str(uuid4()), "name": "Example"}
+    malformed = payload | {"id": str(uuid4()), "status": "active", "simulated": True}
+    monkeypatch.setattr(httpx, "post", lambda *a, **kw: httpx.Response(200, json=malformed))
+    with pytest.raises(ProviderError) as error:
+        provider.call("campaign.create", payload, "one")
+    assert error.value.status_code == 502

@@ -4,6 +4,8 @@ from uuid import UUID
 
 import httpx
 
+from .provider_contracts import RESPONSES
+
 
 SERVICES = {
     "google": ("form.submit", "drive.folder", "sheet.create", "sheet.row", "sheet.rows"),
@@ -71,4 +73,12 @@ class Provider:
             raise ProviderError(503, "Simulator unavailable") from exc
         if response.is_error:
             raise ProviderError(response.status_code, response.text)
-        return response.json()
+        try:
+            result = response.json()
+            RESPONSES[operation].model_validate(result)
+            for row in [result, *result.get("rows", []), *result.get("events", [])]:
+                if "client_id" in row and row["client_id"] != payload["client_id"]:
+                    raise ValueError("Unexpected client")
+            return result
+        except ValueError as exc:
+            raise ProviderError(502, "Invalid simulator response") from exc

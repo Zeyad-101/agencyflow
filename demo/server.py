@@ -9,7 +9,9 @@ from pathlib import Path
 from uuid import UUID, uuid4
 
 from fastapi import FastAPI, Header, HTTPException
+from pydantic import ValidationError
 
+from backend.app.provider_contracts import REQUESTS
 from backend.app.providers import OPERATIONS
 
 app = FastAPI()
@@ -77,8 +79,6 @@ def perform(db, client, operation, data, key):
         if operation == "sheet.rows":
             latest = {r["row_id"]: r for r in records("sheet.row") if r["sheet_id"] == data["sheet_id"]}
             return {"rows": list(latest.values())}
-        if not data.get("row_id") or not isinstance(data.get("values"), list):
-            raise HTTPException(422, "Expected row_id and values")
     elif operation == "campaign.create":
         result["status"] = "paused"
     elif operation.startswith(("campaign.", "activity.")):
@@ -121,11 +121,17 @@ def perform(db, client, operation, data, key):
 
 
 @app.post("/{operation}")
-def dispatch(operation: str, payload: dict, idempotency_key: str = Header(min_length=1)):
+def dispatch(operation: str, payload: dict, idempotency_key: str = Header(pattern=r"^\S+$")):
+    if operation not in REQUESTS:
+        raise HTTPException(422, "Unknown operation")
+    scenario = payload.pop("scenario", None)
     try:
-        client = str(UUID(payload["client_id"]))
-    except (KeyError, TypeError, ValueError, AttributeError) as exc:
-        raise HTTPException(422, "Expected client_id UUID") from exc
+        REQUESTS[operation].model_validate(payload)
+    except ValidationError as exc:
+        raise HTTPException(422, "Malformed provider input") from exc
+    if scenario is not None:
+        payload["scenario"] = scenario
+    client = str(UUID(payload["client_id"]))
     with closing(sqlite3.connect(DB, timeout=8)) as db, db:
         db.row_factory = sqlite3.Row
         db.execute("BEGIN IMMEDIATE")
@@ -135,8 +141,6 @@ def dispatch(operation: str, payload: dict, idempotency_key: str = Header(min_le
             db.execute("DELETE FROM requests WHERE client=?", (client,))
             db.execute("DELETE FROM writes WHERE client=?", (client,))
             return {"simulated": True}
-        if operation not in OPERATIONS:
-            raise HTTPException(422, "Unknown operation")
         if operation != "ledger":
             destination = "mail" if OPERATIONS[operation] == "microsoft" else "simulator"
             db.execute("INSERT INTO requests VALUES (?,?,?,?)", (client, operation, idempotency_key, destination))
