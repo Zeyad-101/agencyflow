@@ -46,8 +46,7 @@ def parameters(step, intake, resources):
 
 
 def start(client_id, intake):
-    with db.engine.begin() as lock, db.session_for(client_id) as session, session.begin():
-        lock.scalar(select(func.pg_advisory_xact_lock(func.hashtextextended(str(client_id), 0))))
+    with db.session_for(client_id) as session, session.begin():
         if not session.get(Client, client_id):
             session.add(Client(id=client_id, name=intake["company"]))
             session.flush()
@@ -66,6 +65,8 @@ def onboard(data: dict, stage: str = "all"):
            for service in ("AGENCYFLOW", "GOOGLE", "MICROSOFT", "LEMLIST")):
         raise HTTPException(503, "Connected onboarding unavailable")
     result = validate_client(data, lookups) | {"simulated": True}
+    if result["retryable"]:
+        return result | {"review": True}
     if not result["valid"]:
         result["correction_draft"] = "Please review " + ", ".join(result["errors"]) + "."
         return result
@@ -77,17 +78,30 @@ def onboard(data: dict, stage: str = "all"):
     submission = data.get("submission_id") or data.get("id")
     if not isinstance(submission, str) or not submission.strip():
         raise HTTPException(422, "Missing submission_id")
-    try:
-        client_id = UUID(data.get("client_id") or data.get("id") or str(uuid5(NAMESPACE_URL, submission)))
-        campaign_id = UUID(data.get("campaign_id") or str(uuid5(client_id, "campaign")))
-    except (ValueError, TypeError, AttributeError):
-        raise HTTPException(422, "Invalid client or campaign ID") from None
+    submission = submission.strip()
     intake = {key: value.strip() if isinstance(value, str) else value
               for key, value in data.items() if key in (
                   "company", "domain", "contact_email", "offer", "icp", "target_countries",
                   "target_role", "industry")}
-    intake.update(submission_id=submission, campaign_id=str(campaign_id))
-    resources = start(client_id, intake)
+    # Resolve only the owner before opening a tenant session. Hold the submission
+    # lock through the workspace commit so a concurrent replay sees that binding.
+    with db.engine.begin() as lock:
+        lock.scalar(select(func.pg_advisory_xact_lock(func.hashtextextended("intake:" + submission, 0))))
+        owners = lock.scalars(select(Workspace.client_id).where(
+            Workspace.resources["intake"]["submission_id"].as_string() == submission
+        )).all()
+        try:
+            ids = {UUID(data[key]) for key in ("id", "client_id") if data.get(key)}
+            ids.update(owners)
+            if len(ids) > 1:
+                raise HTTPException(409, "Conflicting submission owner")
+            client_id = ids.pop() if ids else uuid5(NAMESPACE_URL, submission)
+            campaign_id = UUID(data.get("campaign_id") or str(uuid5(client_id, "campaign")))
+        except (ValueError, TypeError, AttributeError):
+            raise HTTPException(422, "Invalid client or campaign ID") from None
+        intake.update(submission_id=submission, campaign_id=str(campaign_id))
+        lock.scalar(select(func.pg_advisory_xact_lock(func.hashtextextended(str(client_id), 0))))
+        resources = start(client_id, intake)
     result.update(client_id=str(client_id), campaign_id=str(campaign_id))
     for name, operation in steps.items():
         field = name + "_id"

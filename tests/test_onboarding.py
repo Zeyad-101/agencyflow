@@ -68,3 +68,32 @@ def test_onboarding_webhook():
         "success", "retry"]
     conflict = httpx.post("http://api:8000/v1/intakes", json=dict(data, company="Changed"))
     assert conflict.status_code == 409
+
+
+def test_submission_owner(api):
+    from backend.app.providers import Provider
+
+    data = form()
+    original = api.post("/v1/intakes", json=data)
+    assert original.status_code == 200
+    other = str(uuid4())
+    for key in ("id", "client_id"):
+        changed = api.post("/v1/intakes", json={**data, key: other})
+        assert changed.status_code == 409
+    assert not Provider().call("ledger", {"client_id": other}, "inspect")["writes"]
+    del data["id"]
+    assert api.post("/v1/intakes", json=data).json() == original.json()
+
+
+def test_transient_lookup_goes_to_review(api, monkeypatch):
+    from backend.app.onboarding import lookups
+    from backend.app.providers import Provider
+
+    def timeout(domain):
+        raise TimeoutError
+
+    data = form()
+    monkeypatch.setattr(lookups, "site", timeout)
+    result = api.post("/v1/intakes", json=data).json()
+    assert result["retryable"] and result.get("review") and "correction_draft" not in result
+    assert not Provider().call("ledger", {"client_id": data["id"]}, "inspect")["writes"]
