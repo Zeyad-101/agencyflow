@@ -84,6 +84,7 @@ services:
       - ./backend:/workspace/backend:ro
       - ./database:/workspace/database:ro
       - ./tests:/workspace/tests:ro
+      - ./demo:/workspace/demo:ro
     healthcheck:
       test: ["CMD", "python", "-c", "import pytest"]
       interval: 5s
