@@ -2,7 +2,7 @@ from uuid import UUID
 
 from fastapi import FastAPI, Header, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy import select, text
+from sqlalchemy import func, select, text
 from sqlalchemy.exc import IntegrityError
 
 from . import db
@@ -33,11 +33,10 @@ def save(client_id, key, data, lead_id=None):
     try:
         with db.session_for(client_id) as session, session.begin():
             # Serialize matching keys only, including the first insert.
-            session.connection().execute(
-                text("SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))"),
-                {"key": f"{client_id}:{key}"},
-            )
-            require(session.get(Client, client_id))
+            lock_key = func.hashtextextended(f"{client_id}:{key}", 0)
+            require(session.scalar(
+                select(Client, func.pg_advisory_xact_lock(lock_key)).where(Client.id == client_id)
+            ))
             previous = session.scalar(select(Operation).where(Operation.key == key))
             if previous:
                 if previous.request != request:

@@ -88,3 +88,33 @@ def test_scope_rejects_foreign_writes(clients):
         session.add(Lead(client_id=b, email="wrong@b.example"))
         with pytest.raises(ValueError, match="Client mismatch"):
             session.flush()
+
+
+@pytest.mark.parametrize("method", [
+    "core", "connection", "bulk_insert_mappings", "bulk_update_mappings", "bulk_save_objects",
+])
+def test_scoped_session_blocks_unfiltered_access(clients, method):
+    from sqlalchemy import select
+    from backend.app.db import session_for
+    from backend.app.models import Lead
+
+    a, b = clients
+    lead_id = uuid4()
+    with session_for(b) as owner, owner.begin():
+        owner.add(Lead(client_id=b, id=lead_id, email="private@b.example"))
+
+    with session_for(a) as session:
+        assert session.scalars(select(Lead)).all() == []
+        with pytest.raises(ValueError, match="ORM"):
+            if method == "core":
+                session.execute(select(Lead.__table__)).all()
+            elif method == "connection":
+                session.connection().execute(select(Lead.__table__)).all()
+            elif method == "bulk_insert_mappings":
+                session.bulk_insert_mappings(Lead, [dict(client_id=b, email="extra@b.example")])
+            elif method == "bulk_save_objects":
+                session.bulk_save_objects([Lead(client_id=b, email="extra@b.example")])
+            else:
+                session.bulk_update_mappings(Lead, [
+                    dict(client_id=b, id=lead_id, version=1, email="changed@b.example")
+                ])
