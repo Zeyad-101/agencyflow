@@ -1,4 +1,5 @@
 from datetime import date, datetime
+from decimal import Decimal
 from uuid import UUID, uuid4
 
 import sqlalchemy as sa
@@ -129,3 +130,15 @@ class Run(Scoped, Base):
 class Suppression(Base):
     __tablename__ = "suppressions"
     address_hash: Mapped[str] = mapped_column(primary_key=True)
+
+
+class AIUsage(Scoped, Base):
+    __tablename__ = "ai_usage"
+    task: Mapped[str]
+    model: Mapped[str]
+    cache_key: Mapped[str]
+    month: Mapped[date]
+    cost: Mapped[Decimal]
+    input_tokens: Mapped[int | None]
+    output_tokens: Mapped[int | None]
+    response: Mapped[dict | None] = mapped_column(sa.JSON(none_as_null=True))

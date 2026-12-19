@@ -1,0 +1,7 @@
+{
+  "fit": "Compare role, country and industry to target criteria and excerpt. Score 0 to 100.",
+  "opener": "Write one short opening sentence naming the company using only the excerpt.",
+  "triage": "Classify this reply. Use a return date only when explicitly stated.",
+  "reply_draft": "Draft a brief response for human approval. Do not promise a meeting time.",
+  "summary": "Choose three distinct supplied metric names as evidence_refs. Format each line as metric = value."
+}

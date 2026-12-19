@@ -1,0 +1,17 @@
+{
+  "v1.fit": {
+    "match": {"fit": true, "score": 95, "reason": "Role, country and industry match."},
+    "miss": {"fit": false, "score": 20, "reason": "Role or country outside target."}
+  },
+  "v1.opener": "I noticed that {excerpt}",
+  "v1.triage": {
+    "I'm interested. Can we schedule a call?": "interested",
+    "Not now. Please check back next quarter.": "not_now",
+    "Thanks, we're not interested.": "not_interested",
+    "I'm out of office until 2026-12-01.": "out_of_office",
+    "Please unsubscribe me.": "unsubscribe",
+    "Please speak to my colleague Mira instead.": "referral"
+  },
+  "v1.reply_draft": "Thanks for your interest. What time would suit you for a short call?",
+  "v1.summary": "{name} = {value}"
+}
