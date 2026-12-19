@@ -1,0 +1,32 @@
+{
+  "id": "AgencyFlowCampaign",
+  "name": "03 - Campaign review",
+  "nodes": [
+    {
+      "id": "trigger", "name": "Campaign request", "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2, "webhookId": "agencyflowcampaign", "position": [0, 0],
+      "parameters": {"httpMethod": "POST", "path": "campaign", "responseMode": "responseNode"}
+    },
+    {
+      "id": "draft", "name": "Prepare qualified drafts", "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2, "position": [260, 0],
+      "parameters": {
+        "method": "POST",
+        "url": "=http://api:8000/v1/clients/{{ encodeURIComponent($json.body.client_id) }}/drafts",
+        "sendBody": true, "specifyBody": "json",
+        "jsonBody": "={{ {campaign_id: $json.body.campaign_id, lead_ids: $json.body.lead_ids} }}",
+        "options": {"response": {"response": {"fullResponse": true, "neverError": true}}}
+      }
+    },
+    {
+      "id": "review", "name": "Return for review", "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4, "position": [520, 0],
+      "parameters": {"respondWith": "json", "responseBody": "={{ $json.body }}",
+                     "options": {"responseCode": "={{ $json.statusCode }}"}}
+    }
+  ],
+  "connections": {
+    "Campaign request": {"main": [[{"node": "Prepare qualified drafts", "type": "main", "index": 0}]]},
+    "Prepare qualified drafts": {"main": [[{"node": "Return for review", "type": "main", "index": 0}]]}
+  }
+}

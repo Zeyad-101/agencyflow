@@ -110,11 +110,29 @@ def generate(seed: int) -> dict:
     return data
 
 
+def recorded_drafts(data, sites):
+    decisions = {a["recipient"]: a for a in data["approvals"]}
+    records = []
+    for client in data["clients"]:
+        for row in data["rows"]:
+            if (row["client_id"] != client["id"] or not row["company"] or not row["email"]
+                    or row["email"] != row["email"].strip() or row["role"] != client["target_role"]
+                    or row["country"] not in client["target_countries"]):
+                continue
+            records.append(dict(lead_id=row["source_row_id"], client_id=client["id"],
+                                campaign_id=client["campaign_id"], recipient=row["email"],
+                                profile={k: row[k] for k in ("name", "company", "domain", "country", "role")},
+                                content="I noticed that " + sites[row["domain"]],
+                                decision=decisions.get(row["email"])))
+    return records
+
+
 if __name__ == "__main__":
     fixtures = Path(__file__).parent / "fixtures"
     fixtures.mkdir(exist_ok=True)
     payload = generate(4217)
     files = {key: payload.pop(key) for key in ("sites", "dns")}
+    files["approvals"] = recorded_drafts(payload, files["sites"])
     files["baseline"] = payload
     for name, body in files.items():
         (fixtures / f"{name}.json").write_text(json.dumps(body, separators=(",", ":"))+"\n", encoding="utf-8")

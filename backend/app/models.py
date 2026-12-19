@@ -63,14 +63,23 @@ class Draft(Scoped, Base):
     lead_id: Mapped[UUID]
     version: Mapped[int]
     content: Mapped[str]
+    lead_version: Mapped[int]
 
 
 class Approval(Scoped, Base):
     __tablename__ = "approvals"
-    __table_args__ = (belongs_to("drafts", "draft_id"),)
+    __table_args__ = (
+        belongs_to("drafts", "draft_id"),
+        belongs_to("campaigns", "campaign_id"),
+        sa.UniqueConstraint("client_id", "draft_id", "draft_version"),
+    )
     draft_id: Mapped[UUID]
     draft_version: Mapped[int]
     recipient: Mapped[str]
+    campaign_id: Mapped[UUID]
+    actor: Mapped[str]
+    source: Mapped[str]
+    approved_at: Mapped[datetime]
 
 
 class Enrollment(Scoped, Base):
