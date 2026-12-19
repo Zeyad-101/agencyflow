@@ -52,12 +52,37 @@ services:
       interval: 3s
       retries: 20
 
+  migrate:
+    build: &backend
+      context: .
+      dockerfile: backend/Dockerfile
+    environment: &app_env
+      DATABASE_URL: postgresql+psycopg://agencyflow:demo_app@db/agencyflow
+    command: ["alembic", "-c", "database/alembic.ini", "upgrade", "head"]
+    depends_on:
+      db:
+        condition: service_healthy
+
+  api:
+    build: *backend
+    environment: *app_env
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as r; r.urlopen('http://localhost:8000/health')"]
+      interval: 3s
+      retries: 10
+
   runner:
+    environment: *app_env
     profiles: [test]
     build:
-      context: ./infra
-      dockerfile: test.Dockerfile
+      context: .
+      dockerfile: infra/test.Dockerfile
     volumes:
+      - ./backend:/workspace/backend:ro
+      - ./database:/workspace/database:ro
       - ./tests:/workspace/tests:ro
     healthcheck:
       test: ["CMD", "python", "-c", "import pytest"]
