@@ -1,24 +1,24 @@
 # AgencyFlow
 
-**Five n8n workflows take a creative agency from client intake to weekly reporting.** Operators review personalized drafts in a React dashboard, track replies, and recover interrupted runs without duplicating outreach.
+AgencyFlow handles client onboarding, outreach approvals and weekly campaign reports for a creative agency. Five n8n workflows share a client record so the account team can see which leads are ready, which messages need review and what happened after a campaign ran.
 
-[Case study](portfolio/case-study.md) · [Run locally](#run-locally) · [Architecture](docs/architecture.md) · [Benchmarks](portfolio/benchmarks.md) · [Integration status](docs/connections.md)
+[Run locally](#run-locally) · [Read the case study](portfolio/case-study.md) · [Browse the workflows](docs/workflows.md) · [View test runs](https://github.com/Zeyad-101/agencyflow/actions/workflows/demo.yml)
 
 ![AgencyFlow dashboard showing the simulated campaign for Lumen Orchard Creative](portfolio/assets/overview.png)
 
-## What happens to 500 leads?
+## A campaign in numbers
 
-Three fictional clients share one local installation. The replay uses synthetic records, fixed AI responses and simulated provider APIs. Mailpit captures messages locally. No vendor accounts or API keys are needed.
+Lumen Orchard Creative starts with 170 rows. After validation, qualification and approval, 130 contacts enter its campaign. Of the 17 replies, four are automatic and three express interest. The [case study](portfolio/case-study.md) traces those numbers back to the original list.
 
-| Stage | Result from the full replay |
-| --- | --- |
-| Import | 468 unique valid leads, 20 duplicates and 12 invalid rows |
-| Qualification | 410 matches and 58 nonmatches |
-| Approval | 380 recorded approvals and 30 drafts awaiting review |
-| Replies | 50 replies, including 10 interested contacts and 4 opt-outs |
-| Reporting | 12 weekly reports across four weeks, zero additional deliveries on replay |
+The local demo covers three fictional clients over four weeks. It uses synthetic data, simulated provider responses and a local inbox. No API keys are required.
 
-The median full run took **57.064 seconds** across [three local trials](portfolio/benchmarks.md). These timings measure the demo. The campaign figures are simulated.
+| Imported rows | Valid contacts | Qualified | Approved | Replies | Weekly reports |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 500 | 468 | 410 | 380 | 50 | 12 |
+
+## What happens when a request times out?
+
+A campaign provider can accept a contact just before the connection drops. Retrying immediately risks enrolling that person twice. AgencyFlow checks membership first. If it still can't confirm the result, the operator gets a review task. The [enrollment tests](tests/test_enrollment.py) reproduce this failure.
 
 ## Run locally
 
@@ -62,6 +62,6 @@ flowchart LR
   Simulator --> Mailpit
 ```
 
-FastAPI owns validation, approval rules and reporting calculations. PostgreSQL stores client records, run history and retry checkpoints. The [offline test workflow](https://github.com/Zeyad-101/agencyflow/actions/workflows/demo.yml) checks the application, browser interactions and clean-install replay.
+The React dashboard and n8n call the same FastAPI endpoints. PostgreSQL stores client records, draft versions and retry checkpoints. Mailpit captures the emails so you can inspect them without sending anything.
 
-This independent portfolio reconstruction runs locally. The [provider matrix](docs/connections.md) distinguishes mock-tested adapters from disabled operations. Live vendor accounts and Power Automate delivery have not been verified.
+A full replay took a median of **57.1 seconds** across three local runs. The [benchmark notes](portfolio/benchmarks.md) include the raw timings and hardware. The [architecture guide](docs/architecture.md) explains how the services communicate, and the [integration status](docs/connections.md) lists the live operations that remain unverified or disabled.

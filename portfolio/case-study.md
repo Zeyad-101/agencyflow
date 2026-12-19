@@ -1,14 +1,33 @@
-# Where did Lumen Orchard’s 170 rows go?
+# Lumen Orchard Creative
 
-Lumen Orchard Creative is a fictional agency targeting UK software founders. Its simulation starts with a brief and ends with four weekly reports. An operator should be able to explain each difference between the source list, the campaign and the inbox.
+A simulated four-week campaign for a creative agency targeting UK software founders.
 
-## Reconstruct the account
+The account team imported 170 rows. The campaign reached 128 inboxes. To explain the difference, the team needs to see which records failed validation, which prospects qualified and which drafts are still waiting for approval.
 
-From a clean [local setup](../docs/setup.md), choose **Full replay**. In Clients select Lumen Orchard Creative and inspect the workspace. Look in Mailpit for its welcome checklist. The campaign starts paused.
+![Lumen Orchard campaign overview](assets/overview.png)
 
-The [scenario](../demo/fixtures/baseline.json) allocates 170 rows to this account. Four invalid rows and seven repeats leave 159 distinct valid leads. Of those, 139 qualify. Recorded synthetic approvals cover 130 recipients, leaving nine drafts pending. Compare Leads with the account’s Overview for All dates. The replay banner counts all three accounts.
+## From import to delivery
 
-Two bounces leave 128 deliveries. The [dashboard capture](assets/overview.png) shows 53 unique opens and 17 replies, including four automated replies. Only three recipients expressed interest. Dividing 17 by 128 explains the 13.28% reply rate. Inspect Campaigns, then filter Overview by each November week and compare with the four captured reports. Run Full replay again and check for zero new reports.
+| Stage | Remaining | What changed |
+| --- | ---: | --- |
+| [Source list](../demo/fixtures/baseline.json) | 170 | Original rows for this account |
+| Validation | 159 | Four invalid rows and seven duplicates removed |
+| Qualification | 139 | Twenty contacts fell outside the target profile |
+| Approval | 130 | Nine drafts stayed in the review queue |
+| Delivery | 128 | Two messages bounced |
+
+Each approval applies to one recipient, campaign and draft version. If an operator edits an approved draft, it goes back into review. The nine pending drafts stay out of the campaign even when the workflow runs again.
+
+## Reading the reply rate
+
+The dashboard counts 17 first replies from 128 deliveries, a **13.28% reply rate**. Four replies were automatic. Three contacts expressed interest and triggered an alert for the account owner. The team can open those drafts first and leave the automated responses for later review.
+
+## Reproduce the results
+
+1. [Start the local demo](../docs/setup.md) and choose **Full replay**.
+2. Select **Lumen Orchard Creative** and **All dates**. The overview shows this account alone. The replay banner totals all three clients.
+3. Compare each November week with the corresponding report in [Mailpit](http://127.0.0.1:8025).
+4. Repeat the replay. The inbox should still contain just four weekly reports for this account.
 
 ## A failure worth replaying
 
