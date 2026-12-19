@@ -62,6 +62,6 @@ flowchart LR
   Simulator --> Mailpit
 ```
 
-FastAPI owns validation, approval rules and reporting calculations. PostgreSQL stores client records, run history and retry checkpoints. The [offline test workflow](.github/workflows/demo.yml) checks the application, browser interactions and clean-install replay.
+FastAPI owns validation, approval rules and reporting calculations. PostgreSQL stores client records, run history and retry checkpoints. The [offline test workflow](https://github.com/Zeyad-101/agencyflow/actions/workflows/demo.yml) checks the application, browser interactions and clean-install replay.
 
 This independent portfolio reconstruction runs locally. The [provider matrix](docs/connections.md) distinguishes mock-tested adapters from disabled operations. Live vendor accounts and Power Automate delivery have not been verified.
