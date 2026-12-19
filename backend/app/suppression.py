@@ -12,8 +12,8 @@ from .qualification import suppression_key
 
 def explicit_stop(text):
     return bool(re.search(
-        r"\b(unsubscribe|opt[ -]?out|remove me|stop (?:emailing|contacting|messaging|sending)"
-        r"|(?:do not|don't|never) (?:email|contact|message|send))\b|^\s*stop[.!\s]*$",
+        r"\b(unsubscribe|opt[ -]?out|remove me|take me off (?:your|the) (?:mailing |email )?list|stop (?:emailing|contacting|messaging|sending)"
+        r"|(?:do not|don't|never) (?:email|contact|message|send))\b|^\s*(?:please[,\s]+)?stop[.!?\s]*$",
         text, re.I))
 
 

@@ -4,6 +4,7 @@ import json
 from uuid import UUID, uuid4
 
 import httpx
+import pytest
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -123,3 +124,37 @@ def test_n8n_signed_activity():
             row = session.get(Activity, (cid, UUID(response.json()["event_id"])))
             assert row.kind == "sent" and row.provider_event_id == event["provider_event_id"]
             assert session.scalars(select(Run).filter_by(workflow="events")).one().outcome == "success"
+
+
+def test_stop_phrases():
+    from backend.app.suppression import explicit_stop
+    assert explicit_stop("Please stop.")
+    assert explicit_stop("Take me off your list")
+    assert not explicit_stop("Please stop by our office.")
+
+
+@pytest.mark.parametrize("from_pending", [True, False])
+def test_opt_out_before_timeout_reconciliation(api, monkeypatch, from_pending):
+    cid, campaign, draft = setup_campaign(api)
+    other = setup_campaign(api)
+    assert enroll(api, *other).is_success
+    original = enrollments.reconcile
+    results = []
+
+    def reconcile(*args):
+        source = (cid, campaign, draft) if from_pending else other
+        event = dict(reply(*source), kind="unsubscribe", text="")
+        results.append(api.post("/v1/hooks/demo", json=event, headers=signed(event)).json())
+        return original(*args)
+
+    monkeypatch.setattr(enrollments, "reconcile", reconcile)
+    path = f"/v1/clients/{cid}/campaigns/{campaign}/enrollments"
+    response = api.post(path, json=dict(draft_id=draft["id"], scenario="timeout_after_write"))
+    assert results[0]["suppressed"] and not results[0]["quarantined"]
+    assert response.json()["review"]
+    assert enroll(api, cid, campaign, draft).status_code == 409
+    for client in cid, other[0]:
+        with db.session_for(client) as session:
+            assert session.scalars(select(Enrollment)).one().followups_stopped
+        writes = [w["operation"] for w in ledger(client)["writes"]]
+        assert writes.count("campaign.enroll") == writes.count("campaign.opt_out") == 1

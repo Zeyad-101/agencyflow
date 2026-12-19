@@ -62,7 +62,9 @@ def dispatch(cid, op_id, payload, lookup=False):
         if str(approval.id) != payload["approval_id"] or campaign.provider_id != payload["provider_id"]:
             raise ProviderError(409, "Approval changed")
         row = session.scalar(select(Enrollment).filter_by(campaign_id=campaign_id, lead_id=lead.id))
-        if not row:
+        if not row or row.recipient != lead.normalized_email:
+            raise ProviderError(409, "Enrollment target changed")
+        if row.provider_id is None:
             target = dict(client_id=str(cid), campaign_id=campaign.provider_id, email=lead.normalized_email)
             if lookup:
                 result = provider.call("campaign.lookup", target, str(op_id))
@@ -75,10 +77,8 @@ def dispatch(cid, op_id, payload, lookup=False):
                     or any(result[k] != v for k, v in target.items())):
                 raise ProviderError(409, "Membership requires review", uncertain=True)
             when = approval.approved_at if approval.source == "synthetic" else datetime.now(UTC)
-            row = Enrollment(client_id=cid, lead_id=lead.id, campaign_id=campaign_id,
-                             recipient=lead.normalized_email, provider_id=result["id"], enrolled_at=when)
-            session.add(row)
-            session.flush()
+            row.provider_id = result["id"]
+            row.enrolled_at = when
         response = dict(id=str(row.id), provider_id=row.provider_id, enrolled_at=row.enrolled_at.isoformat())
         mirror = dict(client_id=str(cid), sheet_id=sheet, row_id=str(lead.id),
                       values=["enrolled", row.provider_id, response["enrolled_at"]])
@@ -91,6 +91,12 @@ def dispatch(cid, op_id, payload, lookup=False):
 def enroll(client_id: UUID, campaign_id: UUID, data: Request):
     with db.session_for(client_id) as session, session.begin():
         campaign, _, draft, lead, approval = checked(session, client_id, campaign_id, data.draft_id)
+        # The lead lock serializes claims. Commit the target before provider I/O
+        # so a lost response cannot hide a membership from an opt-out.
+        row = session.scalar(select(Enrollment).filter_by(campaign_id=campaign_id, lead_id=lead.id))
+        if not row:
+            session.add(Enrollment(client_id=client_id, campaign_id=campaign_id, lead_id=lead.id,
+                                   recipient=lead.normalized_email))
         op_id = uuid5(client_id, f"enroll:{campaign_id}:{lead.id}")
         payload = dict(campaign_id=str(campaign_id), draft_id=str(draft.id), approval_id=str(approval.id),
                        provider_id=campaign.provider_id, scenario=data.scenario)
