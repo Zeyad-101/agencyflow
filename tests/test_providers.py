@@ -130,3 +130,28 @@ def test_malformed_provider_response_is_rejected(provider, monkeypatch):
     with pytest.raises(ProviderError) as error:
         provider.call("campaign.create", payload, "one")
     assert error.value.status_code == 502
+
+
+@pytest.mark.parametrize("op", ["campaign.enroll", "campaign.opt_out"])
+def test_duplicate_reserves_fresh_key_without_second_write(provider, op):
+    from backend.app.providers import ProviderError
+    scope = {"client_id": str(uuid4())}
+    campaign = provider.call("campaign.create", scope | {"name": "Example"}, "create")
+    payload = scope | {"campaign_id": campaign["id"], "email": "one@example.test"}
+    first = provider.call(op, payload, "first")
+    assert provider.call(op, payload, "second") == first
+    with pytest.raises(ProviderError) as error:
+        provider.call(op, payload | {"email": "two@example.test"}, "second")
+    assert error.value.status_code == 409
+    ledger = provider.call("ledger", scope, "inspect")
+    assert [r["key"] for r in ledger["writes"] if r["operation"] == op] == ["first"]
+
+
+def test_malformed_ledger_entry_is_rejected(provider, monkeypatch):
+    from backend.app.providers import ProviderError
+    scope = {"client_id": str(uuid4())}
+    malformed = {"simulated": True, "requests": [{}], "writes": []}
+    monkeypatch.setattr(httpx, "post", lambda *a, **kw: httpx.Response(200, json=malformed))
+    with pytest.raises(ProviderError) as error:
+        provider.call("ledger", scope, "inspect")
+    assert error.value.status_code == 502

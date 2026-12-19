@@ -22,6 +22,8 @@ with closing(sqlite3.connect(DB)) as db:
         CREATE TABLE IF NOT EXISTS requests(client TEXT, operation TEXT, key TEXT, destination TEXT);
         CREATE TABLE IF NOT EXISTS writes(client TEXT, operation TEXT, key TEXT, payload TEXT,
             result TEXT, UNIQUE(client, operation, key));
+        CREATE TABLE IF NOT EXISTS duplicates(client TEXT, operation TEXT, key TEXT, payload TEXT,
+            result TEXT, UNIQUE(client, operation, key));
     """)
 
 
@@ -64,12 +66,21 @@ def perform(db, client, operation, data, key):
     failure = SCENARIOS.get(scenario)
     if scenario and (not failure or failure["operation"] != operation):
         raise HTTPException(422, "Invalid scenario")
-    previous = db.execute("SELECT payload,result FROM writes WHERE client=? AND operation=? AND key=?",
-                          (client, operation, key)).fetchone()
+    previous = db.execute("""
+        SELECT payload,result FROM writes WHERE client=?1 AND operation=?2 AND key=?3
+        UNION ALL
+        SELECT payload,result FROM duplicates WHERE client=?1 AND operation=?2 AND key=?3
+    """, (client, operation, key)).fetchone()
     if previous:
         if json.loads(previous["payload"]) != data:
             raise HTTPException(409, "Key reused with different input")
         return json.loads(previous["result"])
+
+    def duplicate(original):
+        # Bind a new key to its exact request without counting a second provider write.
+        db.execute("INSERT INTO duplicates VALUES (?,?,?,?,?)",
+                   (client, operation, key, json.dumps(data), json.dumps(original)))
+        return original
 
     result = data | {"id": str(uuid4()), "simulated": True}
     if operation == "sheet.create":
@@ -102,11 +113,11 @@ def perform(db, client, operation, data, key):
             if removed:
                 raise HTTPException(403, "Opted out")
             if enrollment:
-                return enrollment
+                return duplicate(enrollment)
             result["status"] = "enrolled"
         if operation == "campaign.opt_out":
             if removed:
-                return removed
+                return duplicate(removed)
             if failure:
                 raise HTTPException(failure["status"], scenario)
             result["status"] = "removed"
@@ -140,6 +151,7 @@ def dispatch(operation: str, payload: dict, idempotency_key: str = Header(patter
                 raise HTTPException(403, "Demo reset required")
             db.execute("DELETE FROM requests WHERE client=?", (client,))
             db.execute("DELETE FROM writes WHERE client=?", (client,))
+            db.execute("DELETE FROM duplicates WHERE client=?", (client,))
             return {"simulated": True}
         if operation != "ledger":
             destination = "mail" if OPERATIONS[operation] == "microsoft" else "simulator"

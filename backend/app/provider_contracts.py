@@ -80,9 +80,23 @@ class Simulated(BaseModel):
     simulated: Literal[True]
 
 
+class LedgerEntry(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    operation: Literal[tuple(set(REQUESTS) - {"ledger", "reset"})]
+    key: Text
+
+
+class Attempt(LedgerEntry):
+    destination: Literal["mail", "simulator"]
+
+
+class Write(LedgerEntry):
+    result: dict
+
+
 class Ledger(Simulated):
-    requests: list[dict]
-    writes: list[dict]
+    requests: list[Attempt]
+    writes: list[Write]
 
 
 # Writes return the validated input plus the generated resource ID and any status.

@@ -76,6 +76,11 @@ class Provider:
         try:
             result = response.json()
             RESPONSES[operation].model_validate(result)
+            for write in result.get("writes", []):
+                resource = write["result"]
+                RESPONSES[write["operation"]].model_validate(resource)
+                if resource.get("client_id") != payload["client_id"]:
+                    raise ValueError("Unexpected ledger client")
             for row in [result, *result.get("rows", []), *result.get("events", [])]:
                 if "client_id" in row and row["client_id"] != payload["client_id"]:
                     raise ValueError("Unexpected client")
