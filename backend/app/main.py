@@ -5,7 +5,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import func, select, text
 from sqlalchemy.exc import IntegrityError
 
-from . import db, operations
+from . import db, onboarding, operations
 from .models import Client, Lead, Operation
 
 
@@ -64,6 +64,7 @@ def save(client_id, key, data, lead_id=None):
 def create_app() -> FastAPI:
     app = FastAPI()
     app.include_router(operations.router)
+    app.include_router(onboarding.router)
     path = "/v1/clients/{client_id}/leads"
 
     @app.get("/health")

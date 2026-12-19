@@ -105,6 +105,7 @@ services:
       - ./backend:/workspace/backend:ro
       - ./database:/workspace/database:ro
       - ./tests:/workspace/tests:ro
+      - ./scripts:/workspace/scripts:ro
       - ./demo:/workspace/demo:ro
     healthcheck:
       test: ["CMD", "python", "-c", "import pytest"]

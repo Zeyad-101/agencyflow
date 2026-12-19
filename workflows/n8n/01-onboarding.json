@@ -1,0 +1,481 @@
+{
+  "id": "AgencyFlowIntake",
+  "name": "01 · Client onboarding",
+  "nodes": [
+    {
+      "id": "trigger",
+      "name": "Intake",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "webhookId": "agencyflowonboard",
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "onboarding",
+        "responseMode": "lastNode"
+      }
+    },
+    {
+      "id": "validate",
+      "name": "Validate or draft correction",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        234,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://api:8000/v1/intakes?stage=validate",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $('Intake').first().json.body }}",
+        "options": {
+          "timeout": 220000
+        }
+      }
+    },
+    {
+      "id": "check-validate",
+      "name": "Valid?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        468,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "proceed",
+              "leftValue": "={{ $json.valid && !$json.review }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "folder",
+      "name": "Create folder",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        702,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://api:8000/v1/intakes?stage=folder",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $('Intake').first().json.body }}",
+        "options": {
+          "timeout": 220000
+        }
+      }
+    },
+    {
+      "id": "check-folder",
+      "name": "folder ready?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        936,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "proceed",
+              "leftValue": "={{ $json.valid && !$json.review }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "sheet",
+      "name": "Create sheet",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1170,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://api:8000/v1/intakes?stage=sheet",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $('Intake').first().json.body }}",
+        "options": {
+          "timeout": 220000
+        }
+      }
+    },
+    {
+      "id": "check-sheet",
+      "name": "sheet ready?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1404,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "proceed",
+              "leftValue": "={{ $json.valid && !$json.review }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "campaign",
+      "name": "Pause new campaign",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1638,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://api:8000/v1/intakes?stage=campaign",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $('Intake').first().json.body }}",
+        "options": {
+          "timeout": 220000
+        }
+      }
+    },
+    {
+      "id": "check-campaign",
+      "name": "campaign ready?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1872,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "proceed",
+              "leftValue": "={{ $json.valid && !$json.review }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "tracker",
+      "name": "Update tracker",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2106,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://api:8000/v1/intakes?stage=tracker",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $('Intake').first().json.body }}",
+        "options": {
+          "timeout": 220000
+        }
+      }
+    },
+    {
+      "id": "check-tracker",
+      "name": "tracker ready?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2340,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "proceed",
+              "leftValue": "={{ $json.valid && !$json.review }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "welcome",
+      "name": "Capture welcome checklist",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2574,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://api:8000/v1/intakes?stage=welcome",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $('Intake').first().json.body }}",
+        "options": {
+          "timeout": 220000
+        }
+      }
+    },
+    {
+      "id": "halt",
+      "name": "Return draft or review",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        1490,
+        300
+      ],
+      "parameters": {}
+    }
+  ],
+  "connections": {
+    "Intake": {
+      "main": [
+        [
+          {
+            "node": "Validate or draft correction",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate or draft correction": {
+      "main": [
+        [
+          {
+            "node": "Valid?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Valid?": {
+      "main": [
+        [
+          {
+            "node": "Create folder",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Return draft or review",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create folder": {
+      "main": [
+        [
+          {
+            "node": "folder ready?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "folder ready?": {
+      "main": [
+        [
+          {
+            "node": "Create sheet",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Return draft or review",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create sheet": {
+      "main": [
+        [
+          {
+            "node": "sheet ready?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "sheet ready?": {
+      "main": [
+        [
+          {
+            "node": "Pause new campaign",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Return draft or review",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pause new campaign": {
+      "main": [
+        [
+          {
+            "node": "campaign ready?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "campaign ready?": {
+      "main": [
+        [
+          {
+            "node": "Update tracker",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Return draft or review",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update tracker": {
+      "main": [
+        [
+          {
+            "node": "tracker ready?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "tracker ready?": {
+      "main": [
+        [
+          {
+            "node": "Capture welcome checklist",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Return draft or review",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  }
+}

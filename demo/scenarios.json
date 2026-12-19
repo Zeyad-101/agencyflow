@@ -1,4 +1,5 @@
 {
+  "folder_timeout": {"operation": "drive.folder", "status": 504},
   "timeout_after_write": {"operation": "campaign.enroll", "status": 504},
   "removal_failed": {"operation": "campaign.opt_out", "status": 503}
 }

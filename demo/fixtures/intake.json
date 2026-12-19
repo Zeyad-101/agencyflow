@@ -1,0 +1,15 @@
+{
+  "id": "9be4016d-7174-5b4c-989e-50ceae03ec47",
+  "campaign_id": "74b79178-7f91-5342-b06c-97418c1c0902",
+  "company": "Saffron Kite Studio",
+  "domain": "saffronkitestudio.example",
+  "contact_email": "team@saffronkitestudio.example",
+  "offer": "Hotel launch campaigns",
+  "icp": "Marketing Lead in hospitality",
+  "industry": "hospitality",
+  "target_role": "Marketing Lead",
+  "target_countries": [
+    "UAE"
+  ],
+  "submission_id": "saffron-kite-intake"
+}
