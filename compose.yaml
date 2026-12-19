@@ -115,6 +115,9 @@ services:
       - ./tests:/workspace/tests:ro
       - ./workflows:/workspace/workflows:ro
       - ./scripts:/workspace/scripts:ro
+      - ./README.md:/workspace/README.md:ro
+      - ./docs:/workspace/docs:ro
+      - ./portfolio:/workspace/portfolio:ro
       - ./demo:/workspace/demo:ro
     healthcheck:
       test: ["CMD", "python", "-c", "import pytest"]

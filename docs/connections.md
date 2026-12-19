@@ -17,3 +17,11 @@ Checked 2026-12-19. All results below come from documentation review and synthet
 The default Docker network remains internal. The optional overlay alone does not provide vendor access. No live egress or production deployment is supplied. Keep credentials outside exports. Exercise contracts with `./infra/test.ps1 tests/test_connections.py`.
 
 Direct Provider.call sandbox use requires AGENCYFLOW_MODE and the selected service mode set to connected and CONNECTED_CLIENT_ID set to a single test client UUID in the process. Restrict GOOGLE_TOKEN to a disposable workspace. List the parent first in TEST_FOLDERS and approve the resulting folder ID separately before creating a spreadsheet. Use LEMLIST_API_KEY for an isolated account, one TEST_CAMPAIGNS ID and only controlled TEST_RECIPIENTS. The opt-out operation can change remote membership if given network access. MICROSOFT_TOKEN cannot enable delivery. AI requires OPENAI_MODE, OPENAI_API_KEY, AI_MODEL, AI_MONTHLY_USD and both AI_INPUT_PER_MILLION and AI_OUTPUT_PER_MILLION. Provide any settings absent from the overlay separately in a controlled process. Existing demo-only route guards remain in effect.
+
+## Verification status
+
+| Status | Scope |
+| --- | --- |
+| Simulated | End-to-end intake, imports, approvals, triage, reporting and local mail capture |
+| Contract-tested | Mock Drive, Sheets file creation, selected Lemlist and OpenAI requests, local Power Automate payload and denial checks |
+| Verified in a test account | None. Live bindings, vendor behavior and Outlook solution import remain open. |

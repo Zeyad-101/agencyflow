@@ -14,6 +14,8 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      - name: Audit portfolio and full history
+        run: python scripts/audit_release.py
       - name: Run application, integration and browser suites
         run: ./infra/test.ps1
       - name: Verify clean install, replay and recovery
