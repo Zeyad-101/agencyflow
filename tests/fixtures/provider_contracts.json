@@ -2,5 +2,5 @@
   "campaign": {"_id":"cam_test","status":"paused","name":"Trial"},
   "lead": {"_id":"lea_test","campaignId":"cam_test","email":"a@example.test"},
   "events": [{"_id":"act_test","campaignId":"cam_test","leadEmail":"a@example.test","type":"emailsSent","createdAt":"2026-11-02T09:00:00Z"}],
-  "ai": {"status":"completed","output":[{"type":"message","content":[{"type":"output_text","text":"{\"review\":true}"}]}],"usage":{"input_tokens":91,"output_tokens":6}}
+  "ai": {"status":"completed","output":[{"type":"message","content":[{"type":"output_text","text":"{\"review\":true,\"evidence_refs\":[\"excerpt\"],\"fit\":true,\"score\":85,\"reason\":\"Hospitality studio\"}"}]}],"usage":{"input_tokens":91,"output_tokens":46}}
 }

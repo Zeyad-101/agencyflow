@@ -101,9 +101,14 @@ def test_no_sample_on_error(wire):
 def test_structured_response(wire):
     from backend.app import ai
     wire[1].append(DATA["ai"])
-    result = ai.complete(instructions="test", evidence="{}", schema=ai.Fit.model_json_schema(),
+    evidence = {"excerpt": "A hospitality studio in Dubai."}
+    result = ai.complete(instructions="Assess fit for hospitality", evidence=json.dumps(evidence),
+                         schema=ai.Fit.model_json_schema(),
                          model="test", max_input_tokens=20000, max_output_tokens=300)
-    assert result == ({"review": True}, 91, 6)
+    fit = ai.validate("fit", evidence, result[0])
+    assert fit.review and fit.fit is True and fit.score == 85
+    assert fit.evidence_refs == ["excerpt"] and fit.reason == "Hospitality studio"
+    assert result[1:] == (91, 46)
     body = json.loads(wire[0][0].content)
     assert body["text"]["format"]["strict"] and body["store"] is False
     assert body["max_output_tokens"] == 300
