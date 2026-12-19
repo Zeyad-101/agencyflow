@@ -1,4 +1,4 @@
-"""Provider boundary. Only the private HTTP simulator has a transport in this phase."""
+"""Provider boundary. Default to the private simulator."""
 import os
 from uuid import UUID
 
@@ -34,15 +34,14 @@ def check_connected(service, operation, payload):
              "microsoft": "MICROSOFT_TOKEN"}[service]
     if not os.getenv(token, "").strip():
         raise ProviderError(503, f"Missing {service} credentials")
-    if service == "google" and not allowed("TEST_FOLDERS", payload.get("folder_id")):
+    if operation == "sheet.create" and not allowed("TEST_FOLDERS", payload.get("folder_id")):
         raise ProviderError(403, "Test folder required")
-    if service == "lemlist" and not allowed("TEST_CAMPAIGNS", payload.get("campaign_id")):
+    if service == "lemlist" and operation != "campaign.create" and not allowed("TEST_CAMPAIGNS", payload.get("campaign_id")):
         raise ProviderError(403, "Test campaign required")
     if service == "microsoft" or operation == "campaign.enroll":
         recipient = payload.get("recipient") if service == "microsoft" else payload.get("email")
         if not allowed("TEST_RECIPIENTS", recipient) or payload.get("confirmed") is not True:
             raise ProviderError(403, "Test recipient and operator confirmation required")
-    raise ProviderError(503, "Connected adapter unavailable")
 
 
 class Provider:
@@ -53,7 +52,9 @@ class Provider:
         if service != "local":
             mode = os.getenv(service.upper() + "_MODE", "demo")
             if mode == "connected":
+                from .connected import call
                 check_connected(service, operation, payload)
+                return call(service, operation, payload, key)
             if mode != "demo":
                 raise ProviderError(503, "Invalid provider mode")
         return self._post(operation, payload, key)

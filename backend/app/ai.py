@@ -33,7 +33,8 @@ MAX_INPUT, MAX_OUTPUT = 20000, 300
 
 def complete(**request):
     """Adapter contract: return (JSON object, input tokens, output tokens)."""
-    raise RuntimeError("Connected adapter unavailable")
+    from .openai_provider import complete as responses
+    return responses(**request)
 
 
 def observations(data):
