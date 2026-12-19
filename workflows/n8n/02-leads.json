@@ -1,6 +1,6 @@
 {
   "id": "AgencyFlowLeads",
-  "name": "02 - Lead intake",
+  "name": "02 - Lead intake and qualification",
   "nodes": [
     {
       "id": "trigger",
@@ -53,14 +53,49 @@
       }
     },
     {
+      "id": "valid",
+      "name": "Import accepted",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [520, 0],
+      "parameters": {
+        "conditions": {
+          "options": {"version": 2, "typeValidation": "strict"},
+          "conditions": [{
+            "id": "ok",
+            "leftValue": "={{ $json.statusCode }}",
+            "rightValue": 200,
+            "operator": {"type": "number", "operation": "equals"}
+          }],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "qualify",
+      "name": "Qualify imported leads",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [780, -100],
+      "parameters": {
+        "method": "POST",
+        "url": "=http://api:8000/v1/clients/{{ encodeURIComponent($('Lead rows').first().json.body.client_id) }}/imports/{{ $json.body.import_id }}/qualify",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [{"name": "Idempotency-Key", "value": "=fit-{{ $json.body.import_id }}"}]
+        },
+        "options": {"response": {"response": {"fullResponse": true, "neverError": true}}}
+      }
+    },
+    {
       "id": "respond",
       "name": "Return import status",
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.4,
-      "position": [520, 0],
+      "position": [1040, 0],
       "parameters": {
         "respondWith": "json",
-        "responseBody": "={{ $json.body }}",
+        "responseBody": "={{ { ...$('Validate and import').first().json.body, ...$json.body } }}",
         "options": {
           "responseCode": "={{ $json.statusCode }}"
         }
@@ -69,6 +104,15 @@
   ],
   "connections": {
     "Validate and import": {
+      "main": [[{"node": "Import accepted", "type": "main", "index": 0}]]
+    },
+    "Import accepted": {
+      "main": [
+        [{"node": "Qualify imported leads", "type": "main", "index": 0}],
+        [{"node": "Return import status", "type": "main", "index": 0}]
+      ]
+    },
+    "Qualify imported leads": {
       "main": [[{"node": "Return import status", "type": "main", "index": 0}]]
     },
     "Lead rows": {

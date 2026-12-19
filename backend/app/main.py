@@ -5,7 +5,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import func, select, text
 from sqlalchemy.exc import IntegrityError
 
-from . import db, imports, onboarding, operations
+from . import db, imports, onboarding, operations, qualification
 from .models import Client, Lead, Operation
 
 
@@ -50,6 +50,9 @@ def save(client_id, key, data, lead_id=None):
                 lead = require(session.get(Lead, (client_id, lead_id), with_for_update=True))
                 if lead.version != data.version:
                     raise HTTPException(409, "Stale version")
+                if lead.email != data.email and "fit" in lead.profile:
+                    lead.profile = {k: v for k, v in lead.profile.items()
+                                    if k not in qualification.FitDecision.model_fields} | {"review": True}
                 lead.email = data.email
             session.flush()
             response = serialize(lead)
@@ -66,6 +69,7 @@ def create_app() -> FastAPI:
     app.include_router(operations.router)
     app.include_router(onboarding.router)
     app.include_router(imports.router)
+    app.include_router(qualification.router)
     path = "/v1/clients/{client_id}/leads"
 
     @app.get("/health")

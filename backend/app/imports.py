@@ -84,6 +84,7 @@ def ingest(session, client_id, batch):
                 raise HTTPException(409, "Email belongs to another lead")
             existing.pop(lead.normalized_email)
             existing[email] = lead.id
+            lead.import_id = batch.import_id
             lead.email, lead.profile = email, profile
             updated += 1
         elif email in existing:
