@@ -100,3 +100,26 @@ def test_capped_summary(api, monkeypatch):
     monkeypatch.setenv("TEST_RECIPIENTS", "reports@agencyflow.example")
     assert api.post(url, json=dict(week_start="2026-11-16")).json()["review"]
     assert len([w for w in ledger(cid)["writes"] if w["operation"] == "report.deliver"]) == 2
+
+
+def test_late_open_revises_next_week_comparison_once(api):
+    cid, remote = seed(api)
+    url = f"/v1/clients/{cid}/reports/run"
+    for week in ("2026-11-02", "2026-11-09"):
+        assert api.post(url, json={"week_start": week}).json()["new_deliveries"] == 1
+
+    activity(cid, remote, 2, "opened")
+    for _ in range(2):
+        assert api.post(url, json={"week_start": "2026-11-09"}).json()["new_deliveries"] == 0
+    with db.session_for(cid) as session:
+        revisions = session.scalars(select(Report).where(Report.version > 1)
+                                    .order_by(Report.week_start)).all()
+        assert [row.version for row in revisions] == [2, 2]
+        assert revisions[0].metrics["opened"] == 1
+        assert revisions[1].metrics["delta"]["open_rate"] == -100
+    writes = ledger(cid)["writes"]
+    assert sum(w["operation"] == "report.deliver" for w in writes) == 2
+    mirrored = [w["result"]["values"] for w in writes if w["operation"] == "sheet.row"]
+    assert len(mirrored) == 4
+    second = next(values for values in mirrored if values[:2] == ["2026-11-09", 2])
+    assert json.loads(second[-1])[0]["delta"]["open_rate"] == -100

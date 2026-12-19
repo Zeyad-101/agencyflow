@@ -115,7 +115,9 @@ def build_report(events: list[dict], week_start, previous=()) -> dict:
                      for k, v in _rates(counts[key]).items()}
         old = latest.get((client, campaign, monday.isoformat()))
         digest = hashlib.sha256(json.dumps(sorted(groups[key])).encode()).hexdigest()
-        version = old["version"] + (digest != old["digest"]) if old else 1
+        # A late event in the preceding cohort can change this comparison alone.
+        changed = old and (digest != old["digest"] or delta != old.get("delta"))
+        version = old["version"] + int(changed) if old else 1
         rows.append(dict(client_id=client, campaign_id=campaign, week_start=monday.isoformat(),
                          digest=digest, version=version, deliver=old is None, delta=delta,
                          **_metrics(counts[key])))
