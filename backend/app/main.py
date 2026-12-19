@@ -5,7 +5,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import func, select, text
 from sqlalchemy.exc import IntegrityError
 
-from . import db, onboarding, operations
+from . import db, imports, onboarding, operations
 from .models import Client, Lead, Operation
 
 
@@ -19,7 +19,7 @@ class EditLead(NewLead):
 
 
 def serialize(row):
-    return {"id": str(row.id), "email": row.email, "version": row.version}
+    return {**row.profile, "id": str(row.id), "email": row.email, "version": row.version}
 
 
 def require(row):
@@ -65,6 +65,7 @@ def create_app() -> FastAPI:
     app = FastAPI()
     app.include_router(operations.router)
     app.include_router(onboarding.router)
+    app.include_router(imports.router)
     path = "/v1/clients/{client_id}/leads"
 
     @app.get("/health")

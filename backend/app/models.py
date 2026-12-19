@@ -50,6 +50,7 @@ class Lead(Scoped, Base):
     )
     import_id: Mapped[UUID | None]
     email: Mapped[str]
+    profile: Mapped[dict] = mapped_column(default=dict)
     normalized_email: Mapped[str] = mapped_column(sa.Computed("lower(btrim(email))", persisted=True))
     version: Mapped[int] = mapped_column(server_default="1")
     __mapper_args__ = {"version_id_col": version}

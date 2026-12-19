@@ -1,0 +1,68 @@
+{
+  "id": "AgencyFlowLeads",
+  "name": "02 - Lead intake",
+  "nodes": [
+    {
+      "id": "trigger",
+      "name": "Lead rows",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "webhookId": "agencyflowleads",
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "leads",
+        "responseMode": "lastNode"
+      }
+    },
+    {
+      "id": "import",
+      "name": "Validate and import",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        260,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "=http://api:8000/v1/clients/{{ encodeURIComponent($json.body.client_id) }}/imports",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Idempotency-Key",
+              "value": "={{ $json.body.import_id }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $json.body }}",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true
+            }
+          }
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Lead rows": {
+      "main": [
+        [
+          {
+            "node": "Validate and import",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  }
+}
