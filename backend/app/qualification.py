@@ -29,9 +29,8 @@ def decide(session, lead, intake):
                            evidence_refs=[], industry=None, excerpt=None)
     if session.get(Suppression, suppression_key(lead.email)):
         return withheld.model_copy(update={"reason": "Suppressed"})
-    if lead.normalized_email.rpartition("@")[2] in FREE_MAIL or (
-        profile.get("review") and "fit" not in profile
-    ):
+    host = lead.normalized_email.rpartition("@")[2]
+    if host in FREE_MAIL or profile.get("address_review") or host != profile.get("domain"):
         return withheld.model_copy(update={"reason": "Address needs review"})
     excerpt = websites.excerpt(profile.get("domain", ""))
     industry = intake.get("industry")

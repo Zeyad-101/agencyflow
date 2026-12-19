@@ -50,7 +50,9 @@ def map_row(source, row, fallback):
     email = normalize_email(item.email)
     host = email.split("@")[1]
     profile = item.model_dump(exclude={"email"})
-    profile.update(domain=item.domain.lower() or host, review=host in FREE_MAIL)
+    domain = item.domain.lower() or host
+    address_review = host in FREE_MAIL or host != domain
+    profile.update(domain=domain, review=address_review, address_review=address_review)
     return email, profile
 
 

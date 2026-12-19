@@ -68,11 +68,11 @@ def test_private_redirect(monkeypatch):
     monkeypatch.setenv("APPROVED_WEBSITE_HOSTS", "grove.example")
     calls = []
 
-    def redirect(request):
+    async def redirect(self, request):
         calls.append(request.url.host)
         return httpx.Response(302, headers={"Location": "https://127.0.0.1/"})
 
-    monkeypatch.setattr(httpx.HTTPTransport, "handle_request", lambda self, req: redirect(req))
+    monkeypatch.setattr(httpx.AsyncHTTPTransport, "handle_async_request", redirect)
     monkeypatch.setattr(websites.socket, "getaddrinfo", lambda *a, **kw: [(0, 0, 0, "", ("8.8.8.8", 443))])
     assert websites.excerpt("other.example") is None
     assert websites.excerpt("grove.example") is None
@@ -112,3 +112,63 @@ def test_free_mail_remains_in_review_on_requalification(api):
     for _ in range(2):
         result = qualify(cid, UUID(row["source_row_id"]))
         assert result.review and result.fit is None
+
+
+def test_address_domain_change_blocks_repeated_qualification(api):
+    from backend.app.qualification import qualify
+
+    cid = uuid4()
+    data = generate(4217)
+    setup_workspace(cid, data["clients"][0])
+    row = dict(data["rows"][0], client_id=str(cid))
+    key = str(uuid4())
+    path = f"/v1/clients/{cid}"
+    body = dict(source="seed", import_id=key, rows=[row])
+    assert api.post(path + "/imports", json=body, headers={"Idempotency-Key": key}).is_success
+    lead_id = UUID(row["source_row_id"])
+    assert qualify(cid, lead_id).fit
+    url = f"{path}/leads/{lead_id}"
+    version = api.get(url).json()["version"]
+    change = dict(email="changed@other.example", version=version)
+    assert api.patch(url, json=change, headers={"Idempotency-Key": str(uuid4())}).is_success
+    for _ in range(2):
+        decision = qualify(cid, lead_id)
+        assert decision.review and not decision.fit and decision.excerpt is None
+    lead = api.get(url).json()
+    edit = dict(row_id=str(lead_id), version=lead["version"], name="New Name")
+    body = dict(source="sheets", import_id=str(uuid4()), rows=[edit])
+    assert api.post(path + "/imports", json=body, headers={"Idempotency-Key": body["import_id"]}).is_success
+    assert qualify(cid, lead_id).review
+
+
+def test_deadline_covers_dns_and_slow_stream(monkeypatch):
+    import time
+    import anyio
+    from backend.app import websites
+
+    monkeypatch.setenv("AGENCYFLOW_MODE", "connected")
+    monkeypatch.setenv("APPROVED_WEBSITE_HOSTS", "grove.example")
+    monkeypatch.setattr(websites, "DEADLINE_SECONDS", 0.2, raising=False)
+    calls = []
+
+    class Drip(httpx.AsyncByteStream):
+        async def __aiter__(self):
+            for _ in range(10):
+                await anyio.sleep(0.05)
+                yield b"text"
+
+    async def respond(self, request):
+        calls.append(request.url.host)
+        return httpx.Response(200, stream=Drip())
+
+    monkeypatch.setattr(httpx.AsyncHTTPTransport, "handle_async_request", respond)
+    for delay in (0.5, 0):
+        def resolve(*args, delay=delay, **kwargs):
+            time.sleep(delay)
+            return [(0, 0, 0, "", ("8.8.8.8", 443))]
+
+        monkeypatch.setattr(websites.socket, "getaddrinfo", resolve)
+        start = time.monotonic()
+        assert websites.excerpt("grove.example") is None
+        assert time.monotonic() - start < 0.45
+    assert calls == ["8.8.8.8"]
