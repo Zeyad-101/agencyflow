@@ -25,9 +25,13 @@ services:
 
   n8n:
     # 3.5.6
-    image: n8nio/n8n@sha256:9a233a6b05e1265c17b6969e4e8514529981cb2b9711c8b8e3d5be2b6b44eb03
+    build:
+      context: .
+      dockerfile: infra/n8n.Dockerfile
+      args:
+        PROJECT: ${COMPOSE_PROJECT_NAME}
     depends_on:
-      db:
+      api:
         condition: service_healthy
     environment:
       DB_TYPE: postgresdb

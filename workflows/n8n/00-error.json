@@ -1,0 +1,22 @@
+{
+  "id": "AgencyFlowError",
+  "name": "00 · Workflow review",
+  "nodes": [
+    {
+      "id": "trigger", "name": "Failure", "type": "n8n-nodes-base.errorTrigger", "typeVersion": 1,
+      "position": [0, 0], "parameters": {}
+    },
+    {
+      "id": "incident", "name": "Queue review", "type": "n8n-nodes-base.httpRequest", "typeVersion": 4.2,
+      "position": [250, 0],
+      "parameters": {
+        "method": "POST", "url": "http://api:8000/v1/incidents",
+        "sendHeaders": true,
+        "headerParameters": {"parameters": [{"name": "Idempotency-Key", "value": "={{ String($json.execution?.id || $execution.id) }}"}]},
+        "sendBody": true,
+        "bodyParameters": {"parameters": [{"name": "workflow", "value": "={{ $json.workflow.id }}"}]}
+      }
+    }
+  ],
+  "connections": {"Failure": {"main": [[{"node": "Queue review", "type": "main", "index": 0}]]}}
+}

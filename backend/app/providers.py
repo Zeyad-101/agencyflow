@@ -18,7 +18,8 @@ OPERATIONS = {op: service for service, ops in SERVICES.items() for op in ops}
 
 
 class ProviderError(Exception):
-    def __init__(self, status_code, detail):
+    def __init__(self, status_code, detail, retry_after=0):
+        self.retry_after = retry_after
         self.status_code = status_code
         super().__init__(detail)
 
@@ -72,7 +73,8 @@ class Provider:
         except httpx.RequestError as exc:
             raise ProviderError(503, "Simulator unavailable") from exc
         if response.is_error:
-            raise ProviderError(response.status_code, response.text)
+            delay = response.headers.get("Retry-After", "")
+            raise ProviderError(response.status_code, response.text, int(delay) if delay.isdecimal() else 0)
         try:
             result = response.json()
             RESPONSES[operation].model_validate(result)

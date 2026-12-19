@@ -1,0 +1,16 @@
+{
+  "id": "AgencyFlowProbe",
+  "name": "Recovery probe",
+  "nodes": [
+    {
+      "id": "trigger", "name": "Probe", "type": "n8n-nodes-base.webhook", "typeVersion": 2,
+      "webhookId": "agencyflowprobe", "position": [0, 0],
+      "parameters": {"httpMethod": "POST", "path": "recovery-probe", "responseMode": "lastNode"}
+    },
+    {
+      "id": "fail", "name": "Fail", "type": "n8n-nodes-base.stopAndError", "typeVersion": 1,
+      "position": [240, 0], "parameters": {"errorMessage": "Synthetic failure"}
+    }
+  ],
+  "connections": {"Probe": {"main": [[{"node": "Fail", "type": "main", "index": 0}]]}}
+}
