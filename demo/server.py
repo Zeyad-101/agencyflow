@@ -1,10 +1,12 @@
 """Private demo provider. SQLite is provider state only, separate from application data."""
 import json
 import os
+import re
 import smtplib
 import sqlite3
 from contextlib import closing
 from email.message import EmailMessage
+from html import unescape
 from pathlib import Path
 from uuid import UUID, uuid4
 
@@ -32,13 +34,24 @@ def health():
     return {"simulated": True}
 
 
-def capture(payload, identifier):
+# Only the attribute-free markup emitted by delivery.publish and reports.render.
+REPORT_TAG = re.compile(r"</?(?:p|table|tr|th|td)>")
+
+
+def capture(payload, identifier, operation):
     message = EmailMessage()
     message["From"] = "demo@example.test"
     message["To"] = payload["recipient"]
     message["Subject"] = "[Simulation] " + payload["subject"]
     message["Message-ID"] = f"<{identifier}@agencyflow.test>"
-    message.set_content(payload["body"])
+    body = payload["body"]
+    if operation == "report.deliver" and "<" not in REPORT_TAG.sub("", body):
+        text = body.replace("</p>", "\n").replace("</tr>", "\n")
+        text = text.replace("</th>", "\t").replace("</td>", "\t")
+        message.set_content(unescape(REPORT_TAG.sub("", text)))
+        message.add_alternative(body, subtype="html")
+    else:
+        message.set_content(body)
     try:
         with smtplib.SMTP("mail", 1025, timeout=5) as smtp:
             smtp.send_message(message, to_addrs=["capture@example.test"])
@@ -122,7 +135,7 @@ def perform(db, client, operation, data, key):
                 raise HTTPException(failure["status"], scenario)
             result["status"] = "removed"
     elif OPERATIONS[operation] == "microsoft":
-        capture(data, result["id"])
+        capture(data, result["id"], operation)
 
     db.execute("INSERT INTO writes VALUES (?,?,?,?,?)",
                (client, operation, key, json.dumps(data), json.dumps(result)))

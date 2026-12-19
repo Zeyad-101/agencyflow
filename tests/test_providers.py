@@ -38,6 +38,27 @@ def test_capture_once(provider, stack, monkeypatch):
     assert [item["Subject"] for item in inbox.json()["messages"]] == ["[Simulation] " + client]
 
 
+@pytest.mark.parametrize(("operation", "body", "html"), [
+    ("report.deliver", "<p>SIMULATED</p><table><tr><td>North &amp; South</td></tr></table>", True),
+    ("report.deliver", '<p onclick="alert(1)">Unexpected</p>', False),
+    ("inbox.send", "<p>Preview</p>", False),
+])
+def test_capture_formats(provider, operation, body, html):
+    client = str(uuid4())
+    provider.call(operation, dict(client_id=client, recipient="review@example.test",
+                                  subject=client, body=body), "format")
+    api = "http://mail:8025/api/v1"
+    search = httpx.get(f"{api}/search", params={"query": "subject:" + client}).raise_for_status()
+    item, = search.json()["messages"]
+    mail = httpx.get(f"{api}/message/{item['ID']}").raise_for_status().json()
+    if html:
+        assert mail["HTML"].strip() == body
+        assert "North & South" in mail["Text"] and "<table>" not in mail["Text"]
+    else:
+        assert not mail["HTML"]
+        assert mail["Text"].strip() == body
+
+
 def test_sandbox_guard(provider, monkeypatch):
     from backend.app.providers import Provider, ProviderError
     monkeypatch.setenv("MICROSOFT_MODE", "connected")
